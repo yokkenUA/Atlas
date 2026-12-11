@@ -103,13 +103,51 @@ namespace Atlas
             List<(List<StdTuple2D<int>> path, uint color, float thickness)> pendingRoutes,
             Dictionary<StdTuple2D<int>, StdTuple2D<int>> cameFrom,
             HashSet<StdTuple2D<int>> sources,
+            ImDrawListPtr drawList,
+            Vector2 playerLocation,
             float uiScale)
         {
             if (hideoutSelected is not { } target || cameFrom == null || sources == null)
                 return;
             var path = PathFromAccessible(target, cameFrom, sources);
-            if (path != null && path.Count > 1)
-                pendingRoutes.Add((path, ImGuiHelper.Color(new Vector4(1f, 0.8f, 0.2f, 1f)), MathF.Max(1.5f, uiScale * Settings.PathLineThickness * 2f)));
+            if (path == null || path.Count < 2)
+                return;
+            var col = ImGuiHelper.Color(new Vector4(1f, 0.8f, 0.2f, 1f));
+            float th = MathF.Max(1.5f, uiScale * Settings.PathLineThickness * 2f);
+            pendingRoutes.Add((path, col, th));
+
+            // The route only draws between on-screen nodes, so when the entry node (path[0]) is
+            // off-screen nothing shows where to scroll. Same fix as the "Head of the King" planner:
+            // a ray from the player to the entry node (its centre is valid off-screen too) plus a
+            // ring on it. Near entries skip the ray -- the route itself is already in view.
+            if (!TryGetNodeCenter(path[0], out var startC))
+                return;
+            drawList.ChannelsSetCurrent(ChannelLines);
+            var disp = ImGui.GetIO().DisplaySize;
+            float rayMinLen = 0.7f * MathF.Min(disp.X, disp.Y);
+            bool offScreen = startC.X < 0 || startC.Y < 0 || startC.X > disp.X || startC.Y > disp.Y;
+            float rayTh = MathF.Max(2f, 2.5f * uiScale);
+            if (offScreen || Vector2.Distance(playerLocation, startC) >= rayMinLen)
+                drawList.AddLine(playerLocation, startC, col, rayTh);
+            drawList.AddCircle(startC, 16f * uiScale, col, 0, rayTh);
+            drawList.AddCircle(startC, 20f * uiScale, col, 0, MathF.Max(1f, rayTh * 0.5f));
+        }
+
+        // Screen centre of the node at `grid`, read from the node cache (works for off-screen nodes,
+        // unlike the frame's routeCenters, which keeps only nodes inside the panel).
+        private bool TryGetNodeCenter(StdTuple2D<int> grid, out Vector2 center)
+        {
+            foreach (var nd in nodeCache)
+            {
+                if (!nd.GridPosition.Equals(grid))
+                    continue;
+                var ub = Read<UiElementBaseOffset>(nd.Address);
+                var sc = ComputeScalePair(in ub);
+                center = GetLeafTopLeft(in ub) + new Vector2(ub.UnscaledSize.X * sc.X, ub.UnscaledSize.Y * sc.Y) * 0.5f;
+                return true;
+            }
+            center = default;
+            return false;
         }
 
         // Reward label above every on-screen hideout node.

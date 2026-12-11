@@ -1701,7 +1701,7 @@
 
                 // Player-hideout rewards: route to the hideout picked in the window + reward labels.
                 if (routeReady)
-                    this.AddHideoutRoute(pendingRoutes, accessibleCameFrom, accessibleSet, uiScale);
+                    this.AddHideoutRoute(pendingRoutes, accessibleCameFrom, accessibleSet, drawList, playerLocation, uiScale);
                 if (!ritualShowAll)
                     this.DrawHideoutLabels(drawList, in panelRect, uiScale);
 
