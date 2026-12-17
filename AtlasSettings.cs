@@ -74,6 +74,13 @@ namespace Atlas
         // Compact label: one rounded pill [hops | name + content icons | rating] instead of the
         // name box with separate pills / an icon row above it.
         public bool CompactLabels = true;
+        // Castle-league faction standings window on the atlas (web.poecdn.com/api/endgame-castles/<league>).
+        public bool ShowFactionPanel = true;
+        public string FactionLeague = "Conquerors of Wraeclast";
+        public bool FactionPanelCompact = true;   // narrow layout that fits beside the game's army window
+        public int FactionRefreshMinutes = 30;    // API poll period, 5..60 in steps of 5
+        // Window position once the user drags it; null = auto (pinned beside the XP bar like LootTracker).
+        public Vector2? FactionPanelPos = null;
         // While any Expedition mod route is selected, drop the labels of Ocean (sea) maps that carry none.
         public bool HideSeaMapsWithoutMod = true;
         public bool ShowBiomeBorder = true;

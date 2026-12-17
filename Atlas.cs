@@ -43,7 +43,7 @@ namespace Atlas
         // NOTE: this plugin takes GridPosition from GameHelper's AtlasMapNode, so the core fix covers it.
         // 0.5.5: 0x5A8 -> 0x590 (the panel took a plain -0x18; see the core's ImportantUiElements for
         // the evidence, including why 0x578 is the ritual candidate table and not this).
-        private const int AtlasConnectionsVectorOffset = 0x5F0; // 1.0: 0x590 -> 0x5E8; 1.0 patch 2026-12-15: +0x8 (live: 1026 edges, stride 0x14)
+        private const int AtlasConnectionsVectorOffset = 0x5F8; // patch 2026-12-17: 0x5F0 -> 0x5F8; // 1.0: 0x590 -> 0x5E8; 1.0 patch 2026-12-15: +0x8 (live: 1026 edges, stride 0x14)
 
         // fp of the "you are here" marker child (shares the node-list container fp, not the
         // map-node fp 0x542EF3). Used to locate the player's current atlas node by screen position.
@@ -98,10 +98,10 @@ namespace Atlas
         // (connections 0x5A8 -> 0x590 and the candidate table 0x590 -> 0x578), so carrying the rest of
         // the panel's fields by the same delta rests on measured evidence rather than a guess -- but
         // these four only populate in ritual line mode and have NOT been observed live yet.
-        private const int PanelLineModeOffset = 0x67F;      // 1.0: +0x58; 2026-12-15: +0x8 (follows the measured panel shift, unverified)      // u8 bool: ritual line mode (page mode 6) active
-        private const int PanelLineIdOffset = 0x688;        // 1.0: 0x628 -> 0x680; 2026-12-15: +0x8 (unverified).        // u32 line id/seed word (TinyMT input word 0). 2026-11-07 patch: 0x624 -> 0x628 -- live value 0xB9206B28 == lineId in the 0.5.5 roll log
-        private const int PanelPendingVecOffset = 0x690;    // 1.0; 2026-12-15: +0x8 (unverified)    // std::vector<(i32,i32)> candidate grids
-        private const int PanelCommittedVecOffset = 0x6A8;  // 1.0; 2026-12-15: +0x8 (unverified)  // std::vector<(i32,i32)> committed line grids
+        private const int PanelLineModeOffset = 0x687; // patch 2026-12-17: 0x67F -> 0x687;      // 1.0: +0x58; 2026-12-15: +0x8 (follows the measured panel shift, unverified)      // u8 bool: ritual line mode (page mode 6) active
+        private const int PanelLineIdOffset = 0x690; // patch 2026-12-17: verified (toggleNode param+0x348);        // 1.0: 0x628 -> 0x680; 2026-12-15: +0x8 (unverified).        // u32 line id/seed word (TinyMT input word 0). 2026-11-07 patch: 0x624 -> 0x628 -- live value 0xB9206B28 == lineId in the 0.5.5 roll log
+        private const int PanelPendingVecOffset = 0x698; // patch 2026-12-17: verified (ritualLineToggleNode param+0x34c); live = the valid-START set (purple waves) before the first pick;    // 1.0; 2026-12-15: +0x8 (unverified)    // std::vector<(i32,i32)> candidate grids
+        private const int PanelCommittedVecOffset = 0x6B0; // patch 2026-12-17: verified (reachCheck +0x6b0/+0x6b8);  // 1.0; 2026-12-15: +0x8 (unverified)  // std::vector<(i32,i32)> committed line grids
         // Precomputed next-candidate table (AtlasPanel_ritualLineNextCandidates does a binary search
         // here): std::vector begin@+0x590 / end@+0x598, entry stride 0x44 = 17 int32:
         //   [0]=nodeX [1]=nodeY, then 5 candidates × (x,y,extra) = ints [2..16]. Sorted by x<<16|y.
@@ -109,8 +109,8 @@ namespace Atlas
         // sorted lexicographically by (x,y). See obsidian poe2/Ritual.md.
         // 0.5.5: 0x590/0x598 -> 0x578/0x580. Identified by content: real entries in this vector sit
         // 17 int32 (0x44) apart, which is what distinguishes it from the edge vector now at 0x590.
-        private const int PanelCandTableBeginOffset = 0x5D8; // 1.0: 0x578 -> 0x5D0; 2026-12-15: +0x8 (live: 771 entries x 0x44)
-        private const int PanelCandTableEndOffset = 0x5E0;
+        private const int PanelCandTableBeginOffset = 0x5E0; // patch 2026-12-17: 0x5D8 -> 0x5E0; // 1.0: 0x578 -> 0x5D0; 2026-12-15: +0x8 (live: 771 entries x 0x44)
+        private const int PanelCandTableEndOffset = 0x5E8;   // patch 2026-12-17: 0x5E0 -> 0x5E8
         private const int CandTableEntryStride = 0x44;   // bytes; 17 int32
         private const int CandTableMaxCandidates = 5;
         // Node widget +0x300 → per-map dat-row ptr; row +0x7C = special-map category id
@@ -1427,6 +1427,7 @@ namespace Atlas
                 this.DrawPlannerWindow();
 
             this.DrawHideoutWindow();
+            this.DrawFactionPanel();
             PerfMark("frame: g windows", tStage);
         }
 
@@ -3282,9 +3283,10 @@ namespace Atlas
 
         // Look up the maps.json entry for an internal MapId (null when unmapped).
         // GH core's English name (game data) is authoritative: ids missing from maps.json (patch-added
-        // variants such as MapMausoleum, which the client also names "Steaming Springs") and ids the
-        // game has since renamed (MapMezzanine: maps.json "Mezzanine", client "Decay") borrow the
-        // maps.json entry that has the game's Name, so translations and classification still apply.
+        // variants that reuse an existing map's Name) and ids the game has renamed borrow the maps.json
+        // entry that has the game's Name, so translations and classification still apply. (1.0c hf2:
+        // MapMausoleum/MapMezzanine were placeholders named "Steaming Springs"/"Decay"; now real maps
+        // with their own maps.json entries.)
         private static MapInfo GetMapInfo(string internalId)
         {
             if (string.IsNullOrWhiteSpace(internalId))
@@ -4211,7 +4213,8 @@ namespace Atlas
         // when the named panel offsets were shifted. Both are probed and the read self-validates
         // (a wrong base yields either null or a span that is not a whole number of 0x28 entries),
         // so this keeps working whichever base is live.
-        private static readonly int[] RitualStatsBaseOffsets = { 0x308, 0x320 };
+        // patch 2026-12-17: ritualLineToggleNode reads it at panel+0x310 (wchar* +0x188).
+        private static readonly int[] RitualStatsBaseOffsets = { 0x310, 0x308, 0x320 };
 
         private static Dictionary<int, int> ReadRitualStats(IntPtr panel)
         {
@@ -4417,9 +4420,12 @@ namespace Atlas
             // the game is actually in ritual line mode.
             if (Read<byte>(IntPtr.Add(panel, PanelLineModeOffset)) == 0)
                 return EmptyRitualPredictions;
-            if (ReadGridVector(IntPtr.Add(panel, PanelPendingVecOffset)).Count > 0)
-                return EmptyRitualPredictions;
-            if (this.ritualHoverGrid is { } start)
+            // patch 2026-12-17: panel+0x698 holds the game's set of valid line STARTS (the nodes
+            // drawn with the purple waves; 53 live with nothing clicked) — a hovered node outside
+            // it can't start the line, so it gets no prediction.
+            var starts = ReadGridVector(IntPtr.Add(panel, PanelPendingVecOffset));
+            if (this.ritualHoverGrid is { } start
+                && (starts.Count == 0 || starts.Exists(g => g.X == start.X && g.Y == start.Y)))
                 committed.Add(start);
             else
                 return EmptyRitualPredictions;
@@ -4745,6 +4751,17 @@ namespace Atlas
 
             if (plannerLineActive)
                 roots.Add(committed[^1]);
+            else
+            {
+                // Before the first pick the game itself lists the valid starts (panel+0x698, the
+                // purple-wave nodes): use exactly those, not every accessible node.
+                var starts = ReadGridVector(IntPtr.Add(panel, PanelPendingVecOffset));
+                if (starts.Count > 0)
+                {
+                    var startSet = new HashSet<StdTuple2D<int>>(starts, GridEq);
+                    roots.RemoveAll(g => !startSet.Contains(g));
+                }
+            }
             roots.Sort((a, b) => a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y));
             plannerStartCount = roots.Count;
             if (roots.Count == 0)

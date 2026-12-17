@@ -590,6 +590,11 @@
                     DrawUserContentGroups();
                     ImGui.EndTabItem();
                 }
+                if (ImGui.BeginTabItem(this.Loc.Title("atlas.tab.factions", "Factions", "atlas_tab_factions")))
+                {
+                    DrawFactionSettings();
+                    ImGui.EndTabItem();
+                }
                 ImGui.EndTabBar();
             }
             ImGui.Spacing();
@@ -620,6 +625,7 @@
             Hint("atlas.which_maps_hint", "Search hits and route targets always keep their label.");
             ImGui.Checkbox(this.L("atlas.hide_map_window", "Hide the overlay while a map window is open"), ref Settings.HideWhenMapWindowOpen);
             Hint("atlas.hide_map_window_hint", "The window that opens when you click a map (Traverse) stays readable.");
+
 
             ImGui.Spacing();
             ImGui.SeparatorText(this.L("atlas.label_style", "Label style"));
