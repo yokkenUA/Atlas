@@ -138,6 +138,9 @@ namespace Atlas
         private void DiagSectionAtlasGate()
         {
             DiagHeader("1. Atlas pass (faction window + outposts are drawn from it)");
+            if (ConqInBattleArea())
+                Diag(DiagLevel.Info, "you are in a Conquerors battle area: the atlas can't be opened here, so this section always reads \"closed\" — "
+                    + "check sections 6-7 here; for the faction window / outposts, open the atlas outside the battle");
             if (diagAtlasGate == null)
                 Diag(DiagLevel.Ok, "reached the windows stage (" + DiagAgo(diagAtlasGateTicks) + ")");
             else
@@ -206,7 +209,7 @@ namespace Atlas
                     return;
                 }
                 var root = Read<UiElement>(gameUi);
-                res.Add((DiagLevel.Info, $"input: GH controller mode={YN(Core.GHSettings.EnableControllerMode)}, Atlas controller mode={YN(Settings.ControllerMode)}; GameUi {DiagFp(root.Flags)} with {root.Length} children"));
+                res.Add((DiagLevel.Info, $"input: GH controller mode={YN(Core.GHSettings.EnableControllerMode)}, Atlas controller mode={YN(Settings.ControllerMode)}; GameUi {DiagFp(root.Flags)} with {root.Length} children (fp shown without the 0x800 visible bit: V visible, h hidden)"));
 
                 var resolved = GetAtlasPanelAddress();
                 string resolvedPath = null;
@@ -227,6 +230,26 @@ namespace Atlas
                 res.Add((DiagLevel.Fail, "atlas walk threw " + ex.GetType().Name + ": " + ex.Message));
             }
             diagWalk = res;
+        }
+
+        // The map/mist node fps are shared by unrelated widgets, so "has one such child" (the plugin's
+        // own leaf check) is too weak for a whole-tree scan: the real atlas list holds hundreds.
+        private const int DiagMinAtlasNodes = 50;
+
+        private static int DiagCountAtlasNodes(IntPtr containerAddr)
+        {
+            var container = Read<UiElement>(containerAddr);
+            int n = Math.Min(container.Length, 30000), count = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var c = container.GetChildAddress(i);
+                if (c == IntPtr.Zero)
+                    continue;
+                uint f = Read<uint>(IntPtr.Add(c, NodeFlagsOffset)) & ~IsVisibleMask;
+                if (f == (AtlasMapNodeFp & ~IsVisibleMask) || f == (AtlasMistNodeFp & ~IsVisibleMask))
+                    count++;
+            }
+            return count;
         }
 
         // Breadth-first replay of WalkFp: per step how many children carry the expected fp, visible / hidden.
@@ -257,7 +280,7 @@ namespace Atlas
                         if (v) vis++; else hid++;
                         if (step == gateStep && !v)
                             continue;   // WalkFp requires a visible gate
-                        if (next.Count < 64)
+                        if (next.Count < 4096)
                             next.Add(c);
                     }
                 }
@@ -270,15 +293,19 @@ namespace Atlas
                     return;
                 }
             }
-            int lists = 0, visLists = 0;
+            int lists = 0, visLists = 0, maxNodes = 0;
             foreach (var p in parents)
-                if (HasAtlasNodeChild(p))
-                {
-                    lists++;
-                    if ((Read<uint>(IntPtr.Add(p, NodeFlagsOffset)) & IsVisibleMask) != 0)
-                        visLists++;
-                }
-            sb.Append(CultureInfo.InvariantCulture, $" → leaves with atlas nodes {lists} (visible {visLists})");
+            {
+                int nodes = DiagCountAtlasNodes(p);
+                maxNodes = Math.Max(maxNodes, nodes);
+                if (nodes < DiagMinAtlasNodes)
+                    continue;
+                lists++;
+                if ((Read<uint>(IntPtr.Add(p, NodeFlagsOffset)) & IsVisibleMask) != 0)
+                    visLists++;
+            }
+            sb.Append(CultureInfo.InvariantCulture,
+                $" → {parents.Count} leaves, atlas node lists (≥{DiagMinAtlasNodes} nodes) {lists}, visible {visLists}, max nodes in a leaf {maxNodes}");
             res.Add((DiagLevel.Info, sb.ToString()));
         }
 
@@ -298,7 +325,8 @@ namespace Atlas
                 int n = el.Length;
                 if (n <= 0 || n > 30000)
                     continue;
-                if (depth > 0 && HasAtlasNodeChild(addr))
+                int nodes = depth > 0 ? DiagCountAtlasNodes(addr) : 0;
+                if (nodes >= DiagMinAtlasNodes)
                 {
                     found++;
                     var path = DiagAncestry(addr, gameUi, out bool allVis);
@@ -307,22 +335,23 @@ namespace Atlas
                     if (allVis && path == resolvedPath)
                         resolvedSeenVisible = true;
                     res.Add((allVis ? DiagLevel.Ok : DiagLevel.Info,
-                        $"node list found by scan ({n} children, {(allVis ? "VISIBLE" : "hidden")}): {path}"));
+                        $"node list found by scan ({nodes} atlas nodes of {n} children, {(allVis ? "VISIBLE" : "hidden")}"
+                        + (path == resolvedPath ? ", = resolved" : string.Empty) + "): " + path));
                     continue;
                 }
                 if (n > 400 || depth >= 8)
                     continue;
+                // Only what can be on screen: a hidden element hides its whole subtree.
                 for (int i = 0; i < n; i++)
                 {
                     var c = el.GetChildAddress(i);
-                    if (c != IntPtr.Zero)
+                    if (c != IntPtr.Zero && (Read<uint>(IntPtr.Add(c, NodeFlagsOffset)) & IsVisibleMask) != 0)
                         queue.Enqueue((c, depth + 1));
                 }
             }
-            if (found == 0)
-                res.Add((DiagLevel.Warn, $"scan: no container with atlas map nodes under GameUi ({visited} elements checked)"));
-            else if (foundVisible == 0)
-                res.Add((DiagLevel.Info, "scan: no VISIBLE node list — atlas closed? (open it and look again)"));
+            res.Add((DiagLevel.Info, $"scan of visible UI: {visited} elements checked{(queue.Count > 0 && found < 6 ? " (element limit hit, scan incomplete)" : string.Empty)}"));
+            if (found == 0 || foundVisible == 0)
+                res.Add((DiagLevel.Info, "scan: no VISIBLE atlas node list on screen — atlas closed? (open the atlas and look again)"));
             else if (!resolvedSeenVisible)
                 res.Add((DiagLevel.Fail, "scan: a VISIBLE node list exists but the plugin resolved a different one — fingerprint chain mismatch, compare the fp chains above"));
             else
