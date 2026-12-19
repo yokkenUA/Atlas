@@ -2952,15 +2952,17 @@ namespace Atlas
             var legacy = Settings.ContentGroups.Find(g => string.Equals(g.Key, BuiltInGroupKey, StringComparison.OrdinalIgnoreCase))
                          ?? Settings.ContentGroups.Find(g => g.Locked && string.IsNullOrEmpty(g.Key));
 
-            // Expedition mods seed the group master OFF: its routes are a deliberate "I am farming
-            // this today" choice. The off-screen markers ride on the same master switch.
+            // Every built-in group seeds its master switch OFF on a fresh install: routes are a
+            // deliberate "I am farming this today" choice, nothing is drawn until the user turns a
+            // group on. Existing configs keep their own switches. The off-screen markers ride on the
+            // same master switch.
             EnsureLockedGroup(ExpeditionModsGroupKey, ExpeditionModsGroupName, 1.5f,
                 System.Array.ConvertAll(BuiltInExpeditionMods, e => ("stat:" + e.Stat, e.Color, e.On, e.Hops)),
                 seedDrawPaths: false, legacy: null);
-            EnsureLockedGroup(ExpeditionMapsGroupKey, "Expedition maps", 1.5f, ExpeditionMapTargets, seedDrawPaths: true, legacy);
-            EnsureLockedGroup(CitadelGroupKey, "Citadels & Halls", 1.5f, CitadelTargets, seedDrawPaths: true, legacy);
-            EnsureLockedGroup(UniqueGroupKey, "Unique maps", 1.5f, UniqueTargets, seedDrawPaths: true, legacy);
-            EnsureLockedGroup(LineageGroupKey, "Lineage gems", 1.5f, LineageTargets, seedDrawPaths: true, legacy);
+            EnsureLockedGroup(ExpeditionMapsGroupKey, "Expedition maps", 1.5f, ExpeditionMapTargets, seedDrawPaths: false, legacy);
+            EnsureLockedGroup(CitadelGroupKey, "Citadels & Halls", 1.5f, CitadelTargets, seedDrawPaths: false, legacy);
+            EnsureLockedGroup(UniqueGroupKey, "Unique maps", 1.5f, UniqueTargets, seedDrawPaths: false, legacy);
+            EnsureLockedGroup(LineageGroupKey, "Lineage gems", 1.5f, LineageTargets, seedDrawPaths: false, legacy);
             // New group (never part of Map Targets): master OFF so an update draws no new routes unasked.
             EnsureLockedGroup(RitualGroupKey, "Ritual maps", 1.5f, RitualTargets, seedDrawPaths: false, legacy: null);
 

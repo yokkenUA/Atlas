@@ -1,4 +1,5 @@
 {
+  "plugin.description": "Atlas overlay: map labels, content search and routes, Expedition, Ritual, hideouts and factions.",
   "atlas.settings": "Settings",
   "atlas.input": "Input",
   "atlas.controller_mode": "Controller Mode",
