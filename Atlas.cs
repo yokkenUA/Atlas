@@ -453,13 +453,17 @@ namespace Atlas
 
             var isGameHelperForeground = Process.GetCurrentProcess().MainWindowHandle == GetForegroundWindow();
             if (!Core.Process.Foreground && !isGameHelperForeground)
+            {
+                DiagGate("game window not in foreground");
                 return;
+            }
 
             EnsureProcessHandle();
 
             // Conquerors battle planner: own window + foreground draw list, independent of the atlas.
             DrawConquerorsPlanner();
             DrawConquerorsTeam();
+            DrawFactionDiagnostics();
 
             // Auto map-name language: re-slice the content/name overlays live if the GH UI language
             // changed since the last apply (no-op in explicit-override mode once tokens match).
@@ -471,7 +475,10 @@ namespace Atlas
 
             var player = Core.States.InGameStateObject.CurrentAreaInstance.Player;
             if (!player.TryGetComponent<Render>(out var playerRender))
+            {
+                DiagGate("player has no Render component");
                 return;
+            }
 
             var drawList = ImGui.GetBackgroundDrawList();
 
@@ -480,13 +487,17 @@ namespace Atlas
             var atlasPanelAddr = GetAtlasPanelAddress();
             var atlasUi = atlasPanelAddr == IntPtr.Zero ? default : Read<UiElement>(atlasPanelAddr);
             if (!atlasUi.IsVisible)
+            {
+                DiagGate(atlasPanelAddr == IntPtr.Zero ? "atlas panel not found (address 0)" : "atlas panel found but not visible");
                 return;
+            }
 
             // A map's detail window (opened by clicking a node) sits over the atlas; labels drawn
             // on top of it are unreadable noise, so the overlay steps aside while one is open.
             bool mapWindowOpen = this.ScanAtlasPopups(in atlasUi);
             if (Settings.HideWhenMapWindowOpen && mapWindowOpen)
             {
+                DiagGate("map detail window open (Hide when map window open)");
                 drawList.ChannelsMerge();
                 return;
             }
@@ -496,7 +507,10 @@ namespace Atlas
             var atlasCount = atlasUi.Length;
 
             if (atlasCount <= 0 || atlasCount > 30000)
+            {
+                DiagGate("atlas child count out of range: " + atlasCount);
                 return;
+            }
 
             // Reset the per-frame parent-read memo.
             frameBaseCache.Clear();
@@ -541,6 +555,7 @@ namespace Atlas
                 || Environment.TickCount64 - settingsDrawnAt < 1000;
             if (!needNodeData)
             {
+                DiagGate("no node data needed (all map states hidden, nothing searched/routed)");
                 // cacheFrameCounter is left past the threshold (not incremented) so a re-enable
                 // triggers a fresh read on the very next frame instead of waiting an interval.
                 drawList.ChannelsMerge();
@@ -613,7 +628,10 @@ namespace Atlas
             {
                 if (!(Core.GHSettings.EnableControllerMode || Settings.ControllerMode))
                     if (inventoryPanel)
+                    {
+                        DiagGate("inventory panel open");
                         return;
+                    }
 
                 // ── Route planning (shortest hops over the revealed atlas edges) ──────────
                 // Built once per frame when a routed target is wanted: the edge graph from
@@ -1436,6 +1454,7 @@ namespace Atlas
                 this.DrawPlannerWindow();
 
             this.DrawHideoutWindow();
+            DiagGate(null);
             this.DrawFactionPanel();
             PerfMark("frame: g windows", tStage);
         }

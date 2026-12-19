@@ -97,6 +97,8 @@ namespace Atlas
         // Recruitment Outposts on the atlas: table in the Factions tab + troop label on the node itself.
         public bool RecruitMapLabels = true;
         public bool RecruitOpenOnly = false;
+        // Factions tab: floating diagnostics window (every stage of the faction / outpost / army / battle pipeline).
+        public bool FactionDiagnostics = false;
         // While any Expedition mod route is selected, drop the labels of Ocean (sea) maps that carry none.
         public bool HideSeaMapsWithoutMod = true;
         public bool ShowBiomeBorder = true;

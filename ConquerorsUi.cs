@@ -60,6 +60,7 @@ namespace Atlas
             }
             catch (Exception ex)
             {
+                conqDiagError = "draw: " + ex.GetType().Name + ": " + ex.Message;
                 ConqWarnOnce("draw:" + ex.GetType().Name, "Conquerors planner draw failed: " + ex.Message);
             }
         }
@@ -107,6 +108,7 @@ namespace Atlas
                 }
                 catch (Exception ex)
                 {
+                    conqDiagError = "plan: " + ex.GetType().Name + ": " + ex.Message;
                     ConqWarnOnce("plan:" + ex.GetType().Name, "Conquerors planner failed: " + ex.Message);
                 }
             }, ct);
@@ -319,50 +321,24 @@ namespace Atlas
             }
         }
 
-        // Settings → Factions: no planner controls (all defaults on); only says why it is off, if it is.
+        // Settings → Factions, at the very top: no planner controls (all defaults on); only says why it
+        // is off, if it is — large and red, since it also switches off the army recommendation.
         private void DrawConquerorsSettings()
         {
             if (!ConqPluginIsEnabled())
                 return;
-            ImGui.Spacing();
-            Hint("atlas.conq.status_off", "Conquerors plugin is enabled — Atlas battle planner is off.");
+            var red = new Vector4(1f, 0.35f, 0.3f, 1f);
+            ImGui.SetWindowFontScale(1.35f);
+            ImGui.PushTextWrapPos(0f);
+            ImGui.TextColored(red, this.L("atlas.conq.status_off", "Conquerors plugin is enabled — Atlas battle planner and army recommendation are off."));
             if (conqDetectSource == "none")
-                Hint("atlas.conq.status_unknown", "Could not determine whether the Conquerors plugin is enabled — planner stays off.");
+                ImGui.TextColored(red, this.L("atlas.conq.status_unknown", "Could not determine whether the Conquerors plugin is enabled — planner stays off."));
+            ImGui.PopTextWrapPos();
+            ImGui.SetWindowFontScale(1f);
+            ImGui.Separator();
+            ImGui.Spacing();
         }
 
-        // Former settings Debug tree, kept for a quick re-enable while developing.
-        private void DrawConquerorsDebug()
-        {
-            {
-                var s = conqBattle;
-                ImGui.TextUnformatted($"detect: {conqDetectSource} enabled={conqPluginEnabled}");
-                ImGui.TextUnformatted($"planner: {conqLastPlanMs:0.0} ms, {conqLastPlanPasses} passes");
-                if (s == null)
-                {
-                    ImGui.TextUnformatted("battle: none " + conqLastFail);
-                }
-                else
-                {
-                    ImGui.TextUnformatted($"cols={s.Cols} siege={s.SiegeVisible} siegeSlot={s.SiegeSlot} sig={s.Sig}");
-                    ImGui.TextUnformatted($"ownPt={s.OwnPt} enemyPt={s.EnemyPt} cell={s.CellLen}x{s.CellWid} gap={s.GapRow}/{s.GapCol} geometryOk={s.GeometryOk}");
-                    ImGui.TextUnformatted($"camera ok={conqCamOk} viewport={conqCamViewport}");
-                    if (s.GeometryOk)
-                    {
-                        for (int r = 0; r <= 1; r++)
-                            for (int c = 0; c < s.Cols; c++)
-                                ImGui.TextUnformatted($"slot own r{r} c{c} = {ConqSlotGrid(s, true, r, c)}");
-                    }
-                    foreach (var e in s.Enemy)
-                        ImGui.TextUnformatted($"enemy r{e.Row} c{e.Col} #{e.Index} {e.Id} x{e.Count}");
-                    foreach (var e in s.Own)
-                        ImGui.TextUnformatted($"own   r{e.Row} c{e.Col} #{e.Index} {e.Id} x{e.Count}");
-                    if (s.Roster == null)
-                        ImGui.TextUnformatted("roster: not found");
-                    else
-                        foreach (var c in s.Roster)
-                            ImGui.TextUnformatted($"card {c.Id} x{c.Count} placed={c.Placed}");
-                }
-            }
-        }
+        private volatile string conqDiagError;   // last planner draw/plan exception (diagnostics window)
     }
 }

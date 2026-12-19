@@ -118,9 +118,24 @@ namespace Atlas
             }
             catch (Exception ex)
             {
+                conqDataError = ex.GetType().Name + ": " + ex.Message;
                 this.Logger.Warning("Conquerors troop data failed to load: " + ex.Message);
                 return false;
             }
+        }
+
+        private string conqDataError;
+        // Troop ids read from game memory that conquerors.json does not know (stale json after a patch).
+        private readonly HashSet<string> conqUnknownIds = new(StringComparer.Ordinal);
+
+        private void ConqNoteUnknownId(string id, string where)
+        {
+            if (string.IsNullOrEmpty(id) || id.Length > 96 || conqUnknownIds.Count >= 16)
+                return;
+            foreach (char ch in id)
+                if (!(char.IsLetterOrDigit(ch) || ch == '_' || ch == '/' || ch == '.'))
+                    return;   // garbage from a mis-matched element, not a real id
+            conqUnknownIds.Add(where + ":" + id);
         }
 
         private sealed class ConqFile
@@ -294,6 +309,7 @@ namespace Atlas
                 var troop = ConqResolve(idx, id);
                 if (troop == null)
                 {
+                    ConqNoteUnknownId(id, "battle");
                     ConqWarnOnce("e:" + id, $"Conquerors: unknown troop record {idx} '{id}', stack skipped");
                     continue;
                 }
@@ -372,7 +388,10 @@ namespace Atlas
             if (idPtr == IntPtr.Zero)
                 return false;
             var id = ReadWideString(idPtr, 128);
-            return !string.IsNullOrEmpty(id) && conqById.ContainsKey(id);
+            if (!string.IsNullOrEmpty(id) && conqById.ContainsKey(id))
+                return true;
+            ConqNoteUnknownId(id, "deploy-window");
+            return false;
         }
 
         // Army cards: window[5][0][1]; placed stacks stay in the panel, card child[1] visible = placed.
@@ -413,6 +432,7 @@ namespace Atlas
                 var id = idPtr == IntPtr.Zero ? string.Empty : ReadWideString(idPtr, 128);
                 if (string.IsNullOrEmpty(id) || !conqById.TryGetValue(id, out var troop))
                 {
+                    ConqNoteUnknownId(id, "deploy-card");
                     ConqWarnOnce("c:" + id, $"Conquerors: unknown roster troop '{id}', army panel ignored");
                     return;
                 }

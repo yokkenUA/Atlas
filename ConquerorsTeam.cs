@@ -174,22 +174,36 @@ namespace Atlas
         private ConqTeamResult teamResult;
         private string teamResultSig;
         private CancellationTokenSource teamCts;
+        private string teamDiagFail = "never polled";
+        private string teamDiagCards;
+        private long teamDiagTicks;
+        private int teamDiagRootCount;
+        private volatile string teamDiagJobError;
 
-        private bool TeamLooksLikeWindow(IntPtr w, out IntPtr armyCards, out IntPtr reserveCards, out IntPtr reserveView)
+        // depth = how far the shape matched (diagnostics): 1 root R with 2 children, 2 army + reserve
+        // lists, 3 army count 1..8, 4 first army card names a known troop.
+        private bool TeamLooksLikeWindow(IntPtr w, out IntPtr armyCards, out IntPtr reserveCards, out IntPtr reserveView, out int depth)
         {
             armyCards = reserveCards = reserveView = IntPtr.Zero;
+            depth = 0;
             var r = ConqWalk(w, 0, 0, 1, 0);
             if (r == IntPtr.Zero || Read<UiElement>(r).Length != 2)
                 return false;
+            depth = 1;
             armyCards = ConqWalk(r, 0, 0, 1, 1, 1);
             reserveView = ConqWalk(r, 1, 1);
             reserveCards = reserveView == IntPtr.Zero ? IntPtr.Zero : ConqWalk(reserveView, 1);
             if (armyCards == IntPtr.Zero || reserveCards == IntPtr.Zero)
                 return false;
+            depth = 2;
             var ac = Read<UiElement>(armyCards);
             if (ac.Length < 1 || ac.Length > TeamSize)
                 return false;
-            return TeamReadCard(ac.GetChildAddress(0), true) != null;
+            depth = 3;
+            if (TeamReadCard(ac.GetChildAddress(0), true) == null)
+                return false;
+            depth = 4;
+            return true;
         }
 
         // Screen rect with the game's scroll semantics (as RunecraftHelper): a child flagged ModifyPos is
@@ -238,7 +252,10 @@ namespace Atlas
             var idPtr = Read<IntPtr>(rowPtr);
             var id = idPtr == IntPtr.Zero ? string.Empty : ReadWideString(idPtr, 128);
             if (string.IsNullOrEmpty(id) || !conqById.TryGetValue(id, out var t))
+            {
+                ConqNoteUnknownId(id, inArmy ? "army-card" : "reserve-card");
                 return null;
+            }
             return new TeamCard { Address = cardAddr, T = t, Count = count, InArmy = inArmy };
         }
 
@@ -249,22 +266,33 @@ namespace Atlas
             if (now < teamNextPoll)
                 return;
             teamNextPoll = now + TeamPollTicks;
+            teamDiagTicks = now;
             teamWindowVisible = false;
             if (!ConqEnsureData())
+            {
+                teamDiagFail = "troop data (conquerors.json) not loaded";
                 return;
+            }
             var gameUi = Core.States.InGameStateObject?.GameUi?.Address ?? IntPtr.Zero;
             if (gameUi == IntPtr.Zero)
+            {
+                teamDiagFail = "GameUi address is 0";
                 return;
+            }
             var root = Read<UiElement>(gameUi);
             int n = root.Length;
+            teamDiagRootCount = n;
             if (n < 1 || n > 1000)
+            {
+                teamDiagFail = "GameUi child count out of range: " + n;
                 return;
+            }
 
             IntPtr w = IntPtr.Zero, armyCards = IntPtr.Zero, reserveCards = IntPtr.Zero, reserveView = IntPtr.Zero;
             if (teamWindowIndex >= 0 && teamWindowIndex < n)
             {
                 var c = root.GetChildAddress(teamWindowIndex);
-                if (Read<UiElement>(c).IsVisible && TeamLooksLikeWindow(c, out armyCards, out reserveCards, out reserveView))
+                if (Read<UiElement>(c).IsVisible && TeamLooksLikeWindow(c, out armyCards, out reserveCards, out reserveView, out _))
                     w = c;
             }
             if (w == IntPtr.Zero)
@@ -272,12 +300,20 @@ namespace Atlas
                 if (now < teamNextFind)
                     return;
                 teamNextFind = now + Stopwatch.Frequency;
+                int visible = 0, bestDepth = -1, bestIdx = -1;
                 for (int i = 0; i < n; i++)
                 {
                     var c = root.GetChildAddress(i);
                     if (c == IntPtr.Zero || !Read<UiElement>(c).IsVisible)
                         continue;
-                    if (TeamLooksLikeWindow(c, out armyCards, out reserveCards, out reserveView))
+                    visible++;
+                    bool ok = TeamLooksLikeWindow(c, out armyCards, out reserveCards, out reserveView, out int depth);
+                    if (depth > bestDepth)
+                    {
+                        bestDepth = depth;
+                        bestIdx = i;
+                    }
+                    if (ok)
                     {
                         teamWindowIndex = i;
                         w = c;
@@ -285,7 +321,12 @@ namespace Atlas
                     }
                 }
                 if (w == IntPtr.Zero)
+                {
+                    teamDiagFail = string.Format(CultureInfo.InvariantCulture,
+                        "army window not found: {0}/{1} GameUi children visible, best shape match {2}/4 at [{3}]",
+                        visible, n, bestDepth, bestIdx);
                     return;
+                }
             }
 
             var cards = new List<TeamCard>();
@@ -299,6 +340,10 @@ namespace Atlas
                 if (TeamReadCard(rc.GetChildAddress(i), false) is { } c)
                     cards.Add(c);
 
+            teamDiagFail = null;
+            teamDiagCards = string.Format(CultureInfo.InvariantCulture,
+                "window GameUi[{0}]; army cards read {1}/{2}, reserve cards read {3}/{4}",
+                teamWindowIndex, armyCount, ac.Length, cards.Count - armyCount, rc.Length);
             teamCards = cards;
             teamArmyCount = armyCount;
             teamReserveView = reserveView;
@@ -343,6 +388,7 @@ namespace Atlas
                 }
                 catch (Exception ex)
                 {
+                    teamDiagJobError = ex.GetType().Name + ": " + ex.Message;
                     ConqWarnOnce("team:" + ex.GetType().Name, "Conquerors team builder failed: " + ex.Message);
                 }
             }, ct);
@@ -371,6 +417,7 @@ namespace Atlas
             }
             catch (Exception ex)
             {
+                teamDiagJobError = "draw: " + ex.GetType().Name + ": " + ex.Message;
                 ConqWarnOnce("teamdraw:" + ex.GetType().Name, "Conquerors team draw failed: " + ex.Message);
             }
         }

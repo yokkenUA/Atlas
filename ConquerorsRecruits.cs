@@ -51,6 +51,12 @@ namespace Atlas
         private StdTuple2D<int>? recruitSelected;   // grid of the outpost whose route is drawn
         private int recruitSortCol = 3;
         private bool recruitSortAsc;
+        // Diagnostics of the last RefreshRecruitOutposts run.
+        private long recruitDiagTicks;
+        private int recruitDiagNodes, recruitDiagConqNodes, recruitDiagTroopOk, recruitDiagUnitsKnown;
+        private readonly SortedSet<string> recruitDiagIds = new(StringComparer.Ordinal);
+        private readonly SortedSet<string> recruitDiagBadRows = new(StringComparer.Ordinal);
+        private string recruitDiagSkip = "never ran (atlas draw pass not reached)";
 
         private static bool IsRecruitOutpost(string internalId) =>
             internalId != null
@@ -84,12 +90,27 @@ namespace Atlas
             recruitStamp = nodeCacheStamp;
             recruitOutposts.Clear();
             recruitLabels.Clear();
+            recruitDiagTicks = now;
+            recruitDiagNodes = nodeCache.Count;
+            recruitDiagConqNodes = recruitDiagUnitsKnown = recruitDiagTroopOk = 0;
+            recruitDiagIds.Clear();
+            recruitDiagBadRows.Clear();
             if (!ConqEnsureData() || conqRecruitByRow == null)
+            {
+                recruitDiagSkip = "troop data (conquerors.json) not loaded";
                 return;
+            }
+            recruitDiagSkip = null;
 
             var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
             foreach (var nd in nodeCache)
             {
+                if (nd.InternalId != null && nd.InternalId.StartsWith("Conquerors", StringComparison.OrdinalIgnoreCase))
+                {
+                    recruitDiagConqNodes++;
+                    if (recruitDiagIds.Count < 8)
+                        recruitDiagIds.Add(nd.InternalId);
+                }
                 if (!IsRecruitOutpost(nd.InternalId))
                     continue;
                 int row = Read<byte>(IntPtr.Add(nd.Address, RecruitRowByteOffset));
@@ -97,6 +118,10 @@ namespace Atlas
                 ConqTroop troop = null;
                 if (rec != null)
                     conqByRow.TryGetValue(rec.Troop, out troop);
+                if (troop != null)
+                    recruitDiagTroopOk++;
+                else if (recruitDiagBadRows.Count < 12)
+                    recruitDiagBadRows.Add(rec == null ? "row " + row : "row " + row + "→troop " + rec.Troop);
                 int units = -1;
                 if (nd.ModStats != null)
                     foreach (var (stat, value) in nd.ModStats)
@@ -105,6 +130,8 @@ namespace Atlas
                             units = value;
                             break;
                         }
+                if (units > 0)
+                    recruitDiagUnitsKnown++;
                 var o = new RecruitOutpost
                 {
                     Address = nd.Address,
