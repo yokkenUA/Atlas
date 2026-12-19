@@ -108,6 +108,10 @@ namespace Atlas
                     if (!string.IsNullOrEmpty(t.Id))
                         byId[t.Id] = t;
                 }
+                var recruits = new Dictionary<int, ConqRecruitRow>();
+                foreach (var r in file.Recruits ?? Array.Empty<ConqRecruitRow>())
+                    recruits[r.Row] = r;
+                conqRecruitByRow = recruits;
                 conqById = byId;
                 conqByRow = byRow;
                 return true;
@@ -123,6 +127,7 @@ namespace Atlas
         {
             public int Version;
             public ConqTroop[] Troops = Array.Empty<ConqTroop>();
+            public ConqRecruitRow[] Recruits = Array.Empty<ConqRecruitRow>();
         }
 
         private void ConqWarnOnce(string key, string message)

@@ -1,0 +1,475 @@
+namespace Atlas
+{
+    using GameHelper;
+    using GameOffsets.Objects.UiElement;
+    using ImGuiNET;
+    using System;
+    using System.Collections.Generic;
+    using System.Diagnostics;
+    using System.Globalization;
+    using System.Linq;
+    using System.Numerics;
+    using System.Threading;
+    using System.Threading.Tasks;
+
+    internal sealed class ConqTeamResult
+    {
+        public int[] Members = Array.Empty<int>();          // pool indices of the recommended team
+        public ConqStackAt[] Layout = Array.Empty<ConqStackAt>();
+        public double Value;                                 // team value of the recommendation
+        public double CurrentValue;                          // team value of the army as it is
+        public long Power, CurrentPower;                     // plain sum of count x power
+        // Recruit gains: (troop row, units) -> (value gain over Value, pool index it replaces or -1).
+        public Dictionary<(int Row, int Units), (double Gain, int Replaces)> Recruit = new();
+        public double Ms;
+    }
+
+    // Army composition search (pure logic): pick `size` stacks out of the pool maximising
+    // ConqModel.TeamValue of their best 2 x TeamCols layout. Swap hill-climb from the top-power start.
+    internal static class ConqTeamBuilder
+    {
+        public static double BestLayout(ConqRosterStack[] team, int cols, out ConqStackAt[] layout)
+        {
+            int slots = 2 * cols;
+            int n = Math.Min(team.Length, slots);
+            var cell = new int[slots];
+            Array.Fill(cell, -1);
+            // Greedy start: strongest first into a slot matching its preferred row/side.
+            foreach (int i in Enumerable.Range(0, n).OrderByDescending(i => team[i].TotalPower))
+            {
+                int best = -1;
+                double bestF = -1;
+                for (int s = 0; s < slots; s++)
+                {
+                    if (cell[s] != -1) continue;
+                    double f = ConqModel.TeamPosFactor(team[i].T, s / cols, s % cols, cols);
+                    if (f > bestF) { bestF = f; best = s; }
+                }
+                cell[best] = i;
+            }
+            double v = Eval(team, cell, cols);
+            for (int pass = 0; pass < 6; pass++)
+            {
+                bool improved = false;
+                for (int a = 0; a < slots; a++)
+                    for (int b = a + 1; b < slots; b++)
+                    {
+                        if (cell[a] == -1 && cell[b] == -1) continue;
+                        (cell[a], cell[b]) = (cell[b], cell[a]);
+                        double nv = Eval(team, cell, cols);
+                        if (nv > v + 1e-9) { v = nv; improved = true; }
+                        else (cell[a], cell[b]) = (cell[b], cell[a]);
+                    }
+                if (!improved) break;
+            }
+            layout = ToStacks(team, cell, cols);
+            return v;
+        }
+
+        private static ConqStackAt[] ToStacks(ConqRosterStack[] team, int[] cell, int cols)
+        {
+            var list = new List<ConqStackAt>(cell.Length);
+            for (int s = 0; s < cell.Length; s++)
+                if (cell[s] >= 0)
+                    list.Add(new ConqStackAt { T = team[cell[s]].T, Count = team[cell[s]].Count, Row = s / cols, Col = s % cols });
+            return list.ToArray();
+        }
+
+        private static double Eval(ConqRosterStack[] team, int[] cell, int cols) =>
+            ConqModel.TeamValue(ToStacks(team, cell, cols), cols);
+
+        private static double TeamOf(ConqRosterStack[] pool, List<int> members, int cols, out ConqStackAt[] layout) =>
+            BestLayout(members.Select(i => pool[i]).ToArray(), cols, out layout);
+
+        // armyCount = how many leading pool entries are the current army; recruits = (troop, units) offers.
+        public static ConqTeamResult Build(ConqRosterStack[] pool, int armyCount, int size,
+            IReadOnlyList<(ConqTroop T, int Units)> recruits, CancellationToken ct)
+        {
+            var sw = Stopwatch.StartNew();
+            int cols = ConqTuning.TeamCols;
+            var r = new ConqTeamResult();
+            var army = Enumerable.Range(0, Math.Min(armyCount, pool.Length)).ToList();
+            r.CurrentValue = army.Count > 0 ? TeamOf(pool, army, cols, out _) : 0;
+            r.CurrentPower = army.Sum(i => pool[i].TotalPower);
+
+            var team = Enumerable.Range(0, pool.Length).OrderByDescending(i => pool[i].TotalPower).Take(size).ToList();
+            double v = TeamOf(pool, team, cols, out var layout);
+            for (int pass = 0; pass < 8 && !ct.IsCancellationRequested; pass++)
+            {
+                double bestV = v;
+                int bestK = -1, bestO = -1;
+                ConqStackAt[] bestLayout = null;
+                var outside = Enumerable.Range(0, pool.Length).Where(i => !team.Contains(i)).ToList();
+                for (int k = 0; k < team.Count; k++)
+                    foreach (int o in outside)
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        var cand = new List<int>(team) { [k] = o };
+                        double nv = TeamOf(pool, cand, cols, out var nl);
+                        if (nv > bestV + 1e-9) { bestV = nv; bestK = k; bestO = o; bestLayout = nl; }
+                    }
+                if (bestK < 0) break;
+                team[bestK] = bestO;
+                v = bestV;
+                layout = bestLayout;
+            }
+            r.Members = team.ToArray();
+            r.Layout = layout;
+            r.Value = v;
+            r.Power = team.Sum(i => pool[i].TotalPower);
+
+            // Each recruit offer: best value when it replaces one member (or fills a free slot).
+            var ext = pool.Concat(new[] { new ConqRosterStack() }).ToArray();
+            int x = ext.Length - 1;
+            foreach (var (t, units) in recruits)
+            {
+                if (ct.IsCancellationRequested) break;
+                if (t == null || units <= 0 || r.Recruit.ContainsKey((t.Row, units))) continue;
+                ext[x] = new ConqRosterStack { T = t, Count = units };
+                double best = double.MinValue;
+                int rep = -1;
+                if (team.Count < size)
+                {
+                    best = TeamOf(ext, new List<int>(team) { x }, cols, out _);
+                }
+                for (int k = 0; k < team.Count; k++)
+                {
+                    var cand = new List<int>(team) { [k] = x };
+                    double nv = TeamOf(ext, cand, cols, out _);
+                    if (nv > best) { best = nv; rep = team[k]; }
+                }
+                r.Recruit[(t.Row, units)] = (best - v, rep);
+            }
+            r.Ms = sw.Elapsed.TotalMilliseconds;
+            return r;
+        }
+    }
+
+    // Army window (castle "Your Army" + "Reserve Troops"): read both card lists, recommend the best
+    // 8 out of army + reserve, mark the cards to take / to drop. GameUi index found by shape:
+    // W[0][0][1][0] = R; R[0][0][1][1][1] = army cards (1..8), R[1][1][1] = reserve cards (0..n).
+    // Card portrait = card[0]; portrait+0x2D8 = {TroopTypes row*, ..., +0x10 count} (same as battle cards).
+    public sealed partial class Atlas
+    {
+        private const int TeamSize = 8;
+        private static readonly long TeamPollTicks = Stopwatch.Frequency / 2;
+
+        private sealed class TeamCard
+        {
+            public IntPtr Address;
+            public ConqTroop T;
+            public int Count;
+            public bool InArmy;
+        }
+
+        private int teamWindowIndex = -1;
+        private long teamNextPoll, teamNextFind;
+        private List<TeamCard> teamCards;          // army first, then reserve; last seen (kept when closed)
+        private int teamArmyCount;
+        private IntPtr teamReserveView;            // reserve scroll viewport (clip rect)
+        private IntPtr teamArmyPanel;
+        private bool teamWindowVisible;
+        private string teamPoolSig, teamJobSig;
+        private readonly object teamLock = new();
+        private ConqTeamResult teamResult;
+        private string teamResultSig;
+        private CancellationTokenSource teamCts;
+
+        private bool TeamLooksLikeWindow(IntPtr w, out IntPtr armyCards, out IntPtr reserveCards, out IntPtr reserveView)
+        {
+            armyCards = reserveCards = reserveView = IntPtr.Zero;
+            var r = ConqWalk(w, 0, 0, 1, 0);
+            if (r == IntPtr.Zero || Read<UiElement>(r).Length != 2)
+                return false;
+            armyCards = ConqWalk(r, 0, 0, 1, 1, 1);
+            reserveView = ConqWalk(r, 1, 1);
+            reserveCards = reserveView == IntPtr.Zero ? IntPtr.Zero : ConqWalk(reserveView, 1);
+            if (armyCards == IntPtr.Zero || reserveCards == IntPtr.Zero)
+                return false;
+            var ac = Read<UiElement>(armyCards);
+            if (ac.Length < 1 || ac.Length > TeamSize)
+                return false;
+            return TeamReadCard(ac.GetChildAddress(0), true) != null;
+        }
+
+        // Screen rect with the game's scroll semantics (as RunecraftHelper): a child flagged ModifyPos is
+        // translated by its PARENT's PositionModifier (+0x108) -- the scroll offset of a scroll viewport.
+        // (The atlas helper adds an element's own modifier, which shifts the viewport itself instead.)
+        private static bool TeamElementRect(IntPtr addr, out Vector2 pos, out Vector2 size)
+        {
+            pos = size = default;
+            if (addr == IntPtr.Zero)
+                return false;
+            var leaf = Read<UiElementBaseOffset>(addr);
+            var lsc = ComputeScalePair(in leaf);
+            size = new Vector2(leaf.UnscaledSize.X * lsc.X, leaf.UnscaledSize.Y * lsc.Y);
+            var cur = leaf;
+            var p = Vector2.Zero;
+            for (int guard = 0; guard < 64; guard++)
+            {
+                var sc = ComputeScalePair(in cur);
+                p += new Vector2(cur.RelativePosition.X * sc.X, cur.RelativePosition.Y * sc.Y);
+                if (cur.ParentPtr == IntPtr.Zero || cur.ParentPtr == cur.Self)
+                    break;
+                var parent = Read<UiElementBaseOffset>(cur.ParentPtr);
+                if (UiElementBaseFuncs.ShouldModifyPos(cur.Flags))
+                {
+                    var psc = ComputeScalePair(in parent);
+                    p += new Vector2(parent.PositionModifier.X * psc.X, parent.PositionModifier.Y * psc.Y);
+                }
+                cur = parent;
+            }
+            pos = p;
+            return size.X > 4f && size.Y > 4f && !float.IsNaN(pos.X) && !float.IsNaN(pos.Y);
+        }
+
+        private TeamCard TeamReadCard(IntPtr cardAddr, bool inArmy)
+        {
+            if (cardAddr == IntPtr.Zero)
+                return null;
+            var portrait = Read<UiElement>(cardAddr).GetChildAddress(0);
+            if (portrait == IntPtr.Zero)
+                return null;
+            var data = IntPtr.Add(portrait, ConqPortraitDataOffset);
+            var rowPtr = Read<IntPtr>(data);
+            int count = Read<int>(IntPtr.Add(data, 0x10));
+            if (rowPtr == IntPtr.Zero || count < 1 || count > 1000000)
+                return null;
+            var idPtr = Read<IntPtr>(rowPtr);
+            var id = idPtr == IntPtr.Zero ? string.Empty : ReadWideString(idPtr, 128);
+            if (string.IsNullOrEmpty(id) || !conqById.TryGetValue(id, out var t))
+                return null;
+            return new TeamCard { Address = cardAddr, T = t, Count = count, InArmy = inArmy };
+        }
+
+        // Polls the army window twice a second (window search: once a second while not found).
+        private void TeamPoll()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (now < teamNextPoll)
+                return;
+            teamNextPoll = now + TeamPollTicks;
+            teamWindowVisible = false;
+            if (!ConqEnsureData())
+                return;
+            var gameUi = Core.States.InGameStateObject?.GameUi?.Address ?? IntPtr.Zero;
+            if (gameUi == IntPtr.Zero)
+                return;
+            var root = Read<UiElement>(gameUi);
+            int n = root.Length;
+            if (n < 1 || n > 1000)
+                return;
+
+            IntPtr w = IntPtr.Zero, armyCards = IntPtr.Zero, reserveCards = IntPtr.Zero, reserveView = IntPtr.Zero;
+            if (teamWindowIndex >= 0 && teamWindowIndex < n)
+            {
+                var c = root.GetChildAddress(teamWindowIndex);
+                if (Read<UiElement>(c).IsVisible && TeamLooksLikeWindow(c, out armyCards, out reserveCards, out reserveView))
+                    w = c;
+            }
+            if (w == IntPtr.Zero)
+            {
+                if (now < teamNextFind)
+                    return;
+                teamNextFind = now + Stopwatch.Frequency;
+                for (int i = 0; i < n; i++)
+                {
+                    var c = root.GetChildAddress(i);
+                    if (c == IntPtr.Zero || !Read<UiElement>(c).IsVisible)
+                        continue;
+                    if (TeamLooksLikeWindow(c, out armyCards, out reserveCards, out reserveView))
+                    {
+                        teamWindowIndex = i;
+                        w = c;
+                        break;
+                    }
+                }
+                if (w == IntPtr.Zero)
+                    return;
+            }
+
+            var cards = new List<TeamCard>();
+            var ac = Read<UiElement>(armyCards);
+            for (int i = 0; i < ac.Length && i < TeamSize; i++)
+                if (TeamReadCard(ac.GetChildAddress(i), true) is { } c)
+                    cards.Add(c);
+            int armyCount = cards.Count;
+            var rc = Read<UiElement>(reserveCards);
+            for (int i = 0; i < rc.Length && i < 200; i++)
+                if (TeamReadCard(rc.GetChildAddress(i), false) is { } c)
+                    cards.Add(c);
+
+            teamCards = cards;
+            teamArmyCount = armyCount;
+            teamReserveView = reserveView;
+            teamArmyPanel = ConqWalk(w, 0, 0, 1, 0, 0);
+            teamWindowVisible = true;
+            teamPoolSig = string.Join(",", cards.Select(c => (c.InArmy ? "a" : "r") + c.T.Row + ":" + c.Count));
+        }
+
+        // Starts the background search when the pool or the open recruit offers change.
+        private void TeamEnsureJob()
+        {
+            var cards = teamCards;
+            if (cards == null || cards.Count == 0)
+                return;
+            var offers = recruitOutposts
+                .Where(o => o.Troop != null && o.Units > 0)
+                .Select(o => (o.Troop, o.Units))
+                .Distinct()
+                .ToList();
+            string sig = teamPoolSig + "|" + string.Join(",", offers.Select(o => o.Troop.Row + ":" + o.Units).OrderBy(s => s, StringComparer.Ordinal));
+            if (sig == teamJobSig)
+                return;
+            teamJobSig = sig;
+            teamCts?.Cancel();
+            teamCts?.Dispose();
+            teamCts = CancellationTokenSource.CreateLinkedTokenSource(DisableToken);
+            var ct = teamCts.Token;
+            var pool = cards.Select(c => new ConqRosterStack { T = c.T, Count = c.Count }).ToArray();
+            int armyCount = teamArmyCount;
+            Task.Run(() =>
+            {
+                try
+                {
+                    var r = ConqTeamBuilder.Build(pool, armyCount, TeamSize, offers, ct);
+                    if (ct.IsCancellationRequested)
+                        return;
+                    lock (teamLock)
+                    {
+                        teamResult = r;
+                        teamResultSig = sig;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ConqWarnOnce("team:" + ex.GetType().Name, "Conquerors team builder failed: " + ex.Message);
+                }
+            }, ct);
+        }
+
+        private ConqTeamResult TeamCurrentResult()
+        {
+            lock (teamLock)
+                return teamResult != null && teamResultSig == teamJobSig ? teamResult : null;
+        }
+
+        // Called early in DrawUIInner, independent of the atlas.
+        private void DrawConquerorsTeam()
+        {
+            try
+            {
+                if (!Settings.ConquerorsTeam || !ConqPlannerAllowed() || ConqInBattleArea())
+                {
+                    teamWindowVisible = false;
+                    return;
+                }
+                TeamPoll();
+                TeamEnsureJob();
+                if (teamWindowVisible)
+                    DrawTeamMarks();
+            }
+            catch (Exception ex)
+            {
+                ConqWarnOnce("teamdraw:" + ex.GetType().Name, "Conquerors team draw failed: " + ex.Message);
+            }
+        }
+
+        private static readonly Vector4 TeamTakeColor = new(0.30f, 0.85f, 0.35f, 1f);
+        private static readonly Vector4 TeamDropColor = new(0.90f, 0.30f, 0.30f, 1f);
+
+        private void DrawTeamMarks()
+        {
+            var r = TeamCurrentResult();
+            var cards = teamCards;
+            if (r == null || cards == null)
+                return;
+            frameBaseCache.Clear();
+            parentOffsetCache.Clear();
+            var fg = ImGui.GetForegroundDrawList();
+            var inTeam = new HashSet<int>(r.Members);
+            bool clip = TeamElementRect(teamReserveView, out var vPos, out var vSize);
+            var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
+            int takeNo = 0, dropNo = 0;
+            var takeText = new List<string>();
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var c = cards[i];
+                bool keep = inTeam.Contains(i);
+                if (c.InArmy == keep)
+                    continue;   // army card staying / reserve card staying out: no mark
+                int no = keep ? ++takeNo : 0;
+                if (!keep)
+                    dropNo++;
+                string where = string.Empty;
+                bool visible = TeamElementRect(c.Address, out var pos, out var size);
+                if (visible && !c.InArmy && clip)
+                {
+                    float cy = pos.Y + size.Y * 0.5f;
+                    if (cy < vPos.Y) { visible = false; where = " (" + this.L("atlas.team_scroll_up", "scroll up") + ")"; }
+                    else if (cy > vPos.Y + vSize.Y) { visible = false; where = " (" + this.L("atlas.team_scroll_down", "scroll down") + ")"; }
+                }
+                if (keep)
+                    takeText.Add(no.ToString(CultureInfo.InvariantCulture) + ". " + RecruitTroopName(c.T) + " ×"
+                        + c.Count.ToString("#,0", nfi) + where);
+                if (!visible)
+                    continue;
+                var col = keep ? TeamTakeColor : TeamDropColor;
+                fg.AddRect(pos, pos + size, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.8f)), 3f, ImDrawFlags.None, 5f);
+                fg.AddRect(pos, pos + size, ImGui.GetColorU32(col), 3f, ImDrawFlags.None, 3f);
+                var center = pos + new Vector2(size.X - 12f, 12f);
+                if (keep)
+                    DrawConqBadge(fg, center, no, col, false);
+                else
+                {
+                    var s = new Vector2(6f, 6f);
+                    fg.AddCircleFilled(center, 10f, ImGui.GetColorU32(col), 20);
+                    fg.AddLine(center - s, center + s, 0xFFFFFFFFu, 2.5f);
+                    fg.AddLine(center + new Vector2(-6f, 6f), center + new Vector2(6f, -6f), 0xFFFFFFFFu, 2.5f);
+                }
+            }
+
+            // Summary under the army panel: power and team value now -> recommended, and what to take.
+            if (!TeamElementRect(teamArmyPanel, out var ap, out var asz))
+                return;
+            var lines = new List<string>();
+            if (takeNo == 0 && dropNo == 0)
+                lines.Add(this.L("atlas.team_best", "Army is already the best composition"));
+            else
+            {
+                double pct = r.CurrentValue > 0 ? (r.Value / r.CurrentValue - 1.0) * 100.0 : 0;
+                lines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1} -> {2}   {3}: +{4:0}%",
+                    this.L("atlas.team_power", "Power"), r.CurrentPower.ToString("#,0", nfi), r.Power.ToString("#,0", nfi),
+                    this.L("atlas.team_value", "Team strength"), pct));
+                if (takeText.Count > 0)
+                    lines.Add(this.L("atlas.team_take", "Take from reserve") + ": " + string.Join(", ", takeText));
+            }
+            float lh = ImGui.GetTextLineHeightWithSpacing();
+            float w = 0;
+            foreach (var l in lines)
+                w = MathF.Max(w, ImGui.CalcTextSize(l).X);
+            var tp = new Vector2(ap.X + 6f, ap.Y + asz.Y + 6f);
+            var box1 = tp + new Vector2(w, lh * lines.Count - (lh - ImGui.GetTextLineHeight()));
+            fg.AddRectFilled(tp - new Vector2(8f, 4f), box1 + new Vector2(8f, 4f), ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.06f, 0.92f)), 5f);
+            fg.AddRect(tp - new Vector2(8f, 4f), box1 + new Vector2(8f, 4f),
+                ImGui.GetColorU32(takeNo == 0 && dropNo == 0 ? TeamTakeColor : new Vector4(1f, 0.8f, 0.3f, 1f)), 5f);
+            for (int k = 0; k < lines.Count; k++)
+                fg.AddText(tp + new Vector2(0f, lh * k), k == 1 ? ImGui.GetColorU32(TeamTakeColor) : 0xFFFFFFFFu, lines[k]);
+        }
+
+        // Recruit table support: gain of an open outpost's offer for the recommended team (null = none/unknown).
+        private (double GainPct, string Replaces)? TeamRecruitGain(ConqTroop t, int units)
+        {
+            if (t == null || units <= 0)
+                return null;
+            var r = TeamCurrentResult();
+            var cards = teamCards;
+            if (r == null || cards == null || r.Value <= 0 || !r.Recruit.TryGetValue((t.Row, units), out var g) || g.Gain <= 1e-6)
+                return null;
+            string rep = g.Replaces >= 0 && g.Replaces < cards.Count
+                ? RecruitTroopName(cards[g.Replaces].T) + " ×" + cards[g.Replaces].Count.ToString(CultureInfo.InvariantCulture)
+                : null;
+            return (g.Gain / r.Value * 100.0, rep);
+        }
+    }
+}

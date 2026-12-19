@@ -459,6 +459,7 @@ namespace Atlas
 
             // Conquerors battle planner: own window + foreground draw list, independent of the atlas.
             DrawConquerorsPlanner();
+            DrawConquerorsTeam();
 
             // Auto map-name language: re-slice the content/name overlays live if the GH UI language
             // changed since the last apply (no-op in explicit-override mode once tokens match).
@@ -631,7 +632,8 @@ namespace Atlas
                 bool wantRoute = Settings.RouteLinesThroughNodes &&
                     (doSearch || wantContentRoute || Settings.DrawLinesToUniqueMaps
                      || Settings.PathToLineageMaps || Settings.PathToArbiterMaps
-                     || (Settings.ShowHideoutRewardsWindow && hideoutSelected.HasValue));
+                     || (Settings.ShowHideoutRewardsWindow && hideoutSelected.HasValue)
+                     || recruitSelected.HasValue);
                 long tRoute = Stopwatch.GetTimestamp();
                 if (wantRoute)
                 {
@@ -813,11 +815,12 @@ namespace Atlas
                     passNearStamp = nodeCacheStamp;
                     passNearNodes.Clear();
                 }
+                this.RefreshRecruitOutposts();
                 foreach (var nd in nodeCache)
                 {
                     if (!nd.Drawable)
                         continue;
-                    var mapName = nd.MapName;
+                    var mapName = recruitLabels.Count > 0 ? RecruitLabelOr(in nd, nd.MapName) : nd.MapName;
 
                     bool searchHit = doSearch
                         && (!doTextSearch || NodeMatchesTerms(mapName, nd.ContentNames, searchList))
@@ -1330,6 +1333,8 @@ namespace Atlas
                 // Player-hideout rewards: route to the hideout picked in the window + reward labels.
                 if (routeReady)
                     this.AddHideoutRoute(pendingRoutes, accessibleCameFrom, accessibleSet, drawList, playerLocation, uiScale);
+                // Recruitment outpost picked in the Factions table: route + ring (+ ray when off-screen).
+                this.DrawRecruitRoute(pendingRoutes, routeReady, accessibleCameFrom, accessibleSet, drawList, playerLocation, uiScale);
                 if (!ritualShowAll)
                     this.DrawHideoutLabels(drawList, in panelRect, uiScale);
 

@@ -69,6 +69,9 @@ namespace Atlas
                 Settings.FactionRefreshMinutes = mins * 5;
             ImGui.EndDisabled();
             DrawConquerorsSettings();
+            ImGui.Checkbox(this.L("atlas.team_show", "Recommend the best army on the army window"), ref Settings.ConquerorsTeam);
+            Hint("atlas.team_hint", "Picks the best 8 stacks out of army + reserve by power, front/back roles and ally effects (auras). Green = take from reserve, red = drop from army. Open outposts that would improve it lead the table below in blue.");
+            DrawRecruitTable();
         }
 
         // Experience bar resolved by Flags fingerprint (same walk as LootTracker); cached + revalidated.

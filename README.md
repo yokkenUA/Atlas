@@ -47,6 +47,11 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
   endgame) Atlas also suggests a deployment: each suggested army card and its square on the
   battlefield get the same colour and number. The planner is always on and switches itself off
   while the separate Conquerors plugin is enabled.
+  The Factions tab also lists every Recruitment Outpost on the atlas (troop, units, power per unit,
+  total power, gold for the whole stack, status); outposts are labelled with their troop on the
+  atlas and clicking a row routes to it. In the castle's army window Atlas recommends the best 8
+  stacks out of army + reserve (power, front/back roles, ally auras): green = take from reserve,
+  red = drop; open outposts that would improve that army lead the outpost table in blue.
 
 ## Credits
 

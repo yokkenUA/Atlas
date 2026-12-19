@@ -9,6 +9,7 @@ namespace Atlas
     {
         public const double Dt = 0.25;                // simulation step, seconds
         public const double MaxSeconds = 90.0;        // battle cut-off
+        public const double LossWeight = 0.5;         // score: own power lost, per enemy start power (planner choice)
         public const double RegenPerSec = 0.02;       // Rejuvenation: fraction of max life per second (assumed)
         public const double RebirthFrac = 0.5;        // Rebirth: fraction of the starting count that returns (assumed)
         public const double DazeFactor = 0.5;         // actions of a dazed stack (assumed)
@@ -26,6 +27,17 @@ namespace Atlas
         public const double VulnerableMult = 2.0;     // 100% more damage vs Vulnerable (game text)
         public const double ResistantMult = 0.5;      // 50% less damage vs Resistant (game text)
         public const double DefaultAttackSec = 1.5;
+
+        // Team builder (army composition, no enemy known): static value = count x power, scaled by the
+        // ally effects the layout gives and by a position factor. Out-of-role factors are assumptions.
+        public const int TeamCols = 4;                 // a full army: 8 stacks = 2 rows x 4 columns
+        public const double TeamOffRowMelee = 0.5;     // melee in the back row only fights once the front falls
+        public const double TeamOffRowRanged = 0.7;    // ranged in the front row soaks the first hits
+        public const double TeamOffSide = 0.95;        // side/centre preference not met
+        public const double TeamIntangibleGain = 1.3;  // granted Intangible (Spirit Guide)
+        public const double TeamRegenGain = 1.1;       // granted Rejuvenation (Healing)
+        public const double TeamRebirthGain = 1.15;    // granted Rebirth
+        public const double TeamElementGain = 1.1;     // melee granted an extra element (Empowers*)
     }
 
     // One ConquerorsTroopTypes row as exported by gen_conquerors.py (json/conquerors.json).
@@ -331,6 +343,42 @@ namespace Atlas
         }
 
         // `blocked` (siege slot) is accepted for API stability; the siege slot is not modelled in v1.
+        // Static value of one laid-out side without an enemy (team builder): per stack count x power x
+        // sqrt(damage gain x life gain) from ally effects, x granted-status gains, x position factor.
+        public static double TeamValue(ConqStackAt[] stacks, int cols)
+        {
+            var side = Build(stacks, cols);
+            ApplyAllies(side);
+            double v = 0;
+            foreach (var u in side)
+            {
+                var t = u.T;
+                double dg = t.Damage > 0 ? u.D / t.Damage : 1.0;
+                double lg = t.Life > 0 ? u.L / t.Life : 1.0;
+                double g = Math.Sqrt(Math.Max(dg, 1e-6) * Math.Max(lg, 1e-6));
+                if (u.Intang && !t.Intangible) g *= ConqTuning.TeamIntangibleGain;
+                if (u.Regen) g *= ConqTuning.TeamRegenGain;
+                if (u.CanRebirth && !t.Rebirth) g *= ConqTuning.TeamRebirthGain;
+                if (u.Elem != t.ElemMask) g *= ConqTuning.TeamElementGain;
+                v += (double)u.Count * t.Power * g * TeamPosFactor(t, u.Row, u.Col, cols);
+            }
+            return v;
+        }
+
+        public static double TeamPosFactor(ConqTroop t, int row, int col, int cols)
+        {
+            int loc = t.Location;
+            int wantRow = loc == 0 || loc == 2 ? 1 : 0;
+            bool wantSide = loc == 0 || loc == 1;
+            bool side = col == 0 || col == cols - 1;
+            double f = 1.0;
+            if (row != wantRow)
+                f *= row == 0 ? (t.IsRanged ? 1.0 : ConqTuning.TeamOffRowMelee) : (t.IsRanged ? ConqTuning.TeamOffRowRanged : 1.0);
+            if (side != wantSide)
+                f *= ConqTuning.TeamOffSide;
+            return f;
+        }
+
         public static ConqSimResult Simulate(ConqStackAt[] own, ConqStackAt[] enemy, int cols, (int, int)? blocked)
         {
             var a = Build(own, cols);
@@ -391,8 +439,11 @@ namespace Atlas
                 OwnLeftFrac = aStart > 0 ? aLeft / aStart : 0,
                 EnemyLeftFrac = bStart > 0 ? bLeft / bStart : 0,
             };
-            r.Score = r.OwnLeftFrac - r.EnemyLeftFrac;
             r.Win = !AnyAlive(b) && AnyAlive(a);
+            // Win first, then enemy destroyed, minus own power LOST in absolute terms (per enemy start
+            // power). A fraction of the deployed own power would reward leaving useful stacks in reserve.
+            double ownLost = bStart > 0 ? (aStart - aLeft) / bStart : 0;
+            r.Score = (r.Win ? 1.0 : 0.0) + (1.0 - r.EnemyLeftFrac) - ConqTuning.LossWeight * ownLost;
             return r;
         }
 

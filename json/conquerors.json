@@ -2959,5 +2959,567 @@
    "location": 0,
    "veterancy": 2
   }
+ ],
+ "recruits": [
+  {
+   "row": 0,
+   "troop": 0,
+   "cost": 175
+  },
+  {
+   "row": 1,
+   "troop": 3,
+   "cost": 75
+  },
+  {
+   "row": 2,
+   "troop": 6,
+   "cost": 275
+  },
+  {
+   "row": 3,
+   "troop": 9,
+   "cost": 175
+  },
+  {
+   "row": 4,
+   "troop": 12,
+   "cost": 800
+  },
+  {
+   "row": 5,
+   "troop": 15,
+   "cost": 250
+  },
+  {
+   "row": 6,
+   "troop": 18,
+   "cost": 150
+  },
+  {
+   "row": 7,
+   "troop": 21,
+   "cost": 175
+  },
+  {
+   "row": 8,
+   "troop": 24,
+   "cost": 300
+  },
+  {
+   "row": 9,
+   "troop": 27,
+   "cost": 225
+  },
+  {
+   "row": 10,
+   "troop": 30,
+   "cost": 125
+  },
+  {
+   "row": 11,
+   "troop": 33,
+   "cost": 50
+  },
+  {
+   "row": 12,
+   "troop": 36,
+   "cost": 450
+  },
+  {
+   "row": 13,
+   "troop": 39,
+   "cost": 200
+  },
+  {
+   "row": 14,
+   "troop": 42,
+   "cost": 150
+  },
+  {
+   "row": 15,
+   "troop": 106,
+   "cost": 25
+  },
+  {
+   "row": 16,
+   "troop": 56,
+   "cost": 100
+  },
+  {
+   "row": 17,
+   "troop": 58,
+   "cost": 100
+  },
+  {
+   "row": 18,
+   "troop": 59,
+   "cost": 200
+  },
+  {
+   "row": 19,
+   "troop": 62,
+   "cost": 175
+  },
+  {
+   "row": 20,
+   "troop": 65,
+   "cost": 150
+  },
+  {
+   "row": 21,
+   "troop": 67,
+   "cost": 200
+  },
+  {
+   "row": 22,
+   "troop": 69,
+   "cost": 1000
+  },
+  {
+   "row": 23,
+   "troop": 72,
+   "cost": 150
+  },
+  {
+   "row": 24,
+   "troop": 74,
+   "cost": 150
+  },
+  {
+   "row": 25,
+   "troop": 76,
+   "cost": 125
+  },
+  {
+   "row": 26,
+   "troop": 77,
+   "cost": 125
+  },
+  {
+   "row": 27,
+   "troop": 80,
+   "cost": 150
+  },
+  {
+   "row": 28,
+   "troop": 83,
+   "cost": 175
+  },
+  {
+   "row": 29,
+   "troop": 85,
+   "cost": 150
+  },
+  {
+   "row": 30,
+   "troop": 87,
+   "cost": 775
+  },
+  {
+   "row": 31,
+   "troop": 90,
+   "cost": 175
+  },
+  {
+   "row": 32,
+   "troop": 92,
+   "cost": 175
+  },
+  {
+   "row": 33,
+   "troop": 94,
+   "cost": 150
+  },
+  {
+   "row": 34,
+   "troop": 96,
+   "cost": 175
+  },
+  {
+   "row": 35,
+   "troop": 99,
+   "cost": 225
+  },
+  {
+   "row": 36,
+   "troop": 101,
+   "cost": 200
+  },
+  {
+   "row": 37,
+   "troop": 103,
+   "cost": 250
+  },
+  {
+   "row": 38,
+   "troop": 109,
+   "cost": 100
+  },
+  {
+   "row": 39,
+   "troop": 112,
+   "cost": 175
+  },
+  {
+   "row": 40,
+   "troop": 113,
+   "cost": 350
+  },
+  {
+   "row": 41,
+   "troop": 114,
+   "cost": 900
+  },
+  {
+   "row": 42,
+   "troop": 117,
+   "cost": 325
+  },
+  {
+   "row": 43,
+   "troop": 120,
+   "cost": 175
+  },
+  {
+   "row": 44,
+   "troop": 123,
+   "cost": 325
+  },
+  {
+   "row": 45,
+   "troop": 129,
+   "cost": 250
+  },
+  {
+   "row": 46,
+   "troop": 130,
+   "cost": 375
+  },
+  {
+   "row": 47,
+   "troop": 134,
+   "cost": 625
+  },
+  {
+   "row": 48,
+   "troop": 45,
+   "cost": 225
+  },
+  {
+   "row": 49,
+   "troop": 48,
+   "cost": 275
+  },
+  {
+   "row": 50,
+   "troop": 1,
+   "cost": 175
+  },
+  {
+   "row": 51,
+   "troop": 2,
+   "cost": 175
+  },
+  {
+   "row": 52,
+   "troop": 4,
+   "cost": 75
+  },
+  {
+   "row": 53,
+   "troop": 5,
+   "cost": 75
+  },
+  {
+   "row": 54,
+   "troop": 7,
+   "cost": 275
+  },
+  {
+   "row": 55,
+   "troop": 8,
+   "cost": 275
+  },
+  {
+   "row": 56,
+   "troop": 10,
+   "cost": 175
+  },
+  {
+   "row": 57,
+   "troop": 11,
+   "cost": 175
+  },
+  {
+   "row": 58,
+   "troop": 13,
+   "cost": 800
+  },
+  {
+   "row": 59,
+   "troop": 14,
+   "cost": 800
+  },
+  {
+   "row": 60,
+   "troop": 16,
+   "cost": 250
+  },
+  {
+   "row": 61,
+   "troop": 17,
+   "cost": 250
+  },
+  {
+   "row": 62,
+   "troop": 19,
+   "cost": 150
+  },
+  {
+   "row": 63,
+   "troop": 20,
+   "cost": 150
+  },
+  {
+   "row": 64,
+   "troop": 22,
+   "cost": 175
+  },
+  {
+   "row": 65,
+   "troop": 23,
+   "cost": 175
+  },
+  {
+   "row": 66,
+   "troop": 25,
+   "cost": 300
+  },
+  {
+   "row": 67,
+   "troop": 26,
+   "cost": 300
+  },
+  {
+   "row": 68,
+   "troop": 28,
+   "cost": 225
+  },
+  {
+   "row": 69,
+   "troop": 29,
+   "cost": 225
+  },
+  {
+   "row": 70,
+   "troop": 31,
+   "cost": 125
+  },
+  {
+   "row": 71,
+   "troop": 32,
+   "cost": 125
+  },
+  {
+   "row": 72,
+   "troop": 34,
+   "cost": 50
+  },
+  {
+   "row": 73,
+   "troop": 35,
+   "cost": 50
+  },
+  {
+   "row": 74,
+   "troop": 37,
+   "cost": 450
+  },
+  {
+   "row": 75,
+   "troop": 38,
+   "cost": 450
+  },
+  {
+   "row": 76,
+   "troop": 40,
+   "cost": 200
+  },
+  {
+   "row": 77,
+   "troop": 41,
+   "cost": 200
+  },
+  {
+   "row": 78,
+   "troop": 43,
+   "cost": 150
+  },
+  {
+   "row": 79,
+   "troop": 44,
+   "cost": 150
+  },
+  {
+   "row": 80,
+   "troop": 46,
+   "cost": 225
+  },
+  {
+   "row": 81,
+   "troop": 47,
+   "cost": 225
+  },
+  {
+   "row": 82,
+   "troop": 49,
+   "cost": 275
+  },
+  {
+   "row": 83,
+   "troop": 50,
+   "cost": 275
+  },
+  {
+   "row": 84,
+   "troop": 63,
+   "cost": 175
+  },
+  {
+   "row": 85,
+   "troop": 64,
+   "cost": 175
+  },
+  {
+   "row": 86,
+   "troop": 70,
+   "cost": 1000
+  },
+  {
+   "row": 87,
+   "troop": 71,
+   "cost": 1000
+  },
+  {
+   "row": 88,
+   "troop": 88,
+   "cost": 775
+  },
+  {
+   "row": 89,
+   "troop": 89,
+   "cost": 775
+  },
+  {
+   "row": 90,
+   "troop": 97,
+   "cost": 175
+  },
+  {
+   "row": 91,
+   "troop": 98,
+   "cost": 175
+  },
+  {
+   "row": 92,
+   "troop": 107,
+   "cost": 25
+  },
+  {
+   "row": 93,
+   "troop": 108,
+   "cost": 25
+  },
+  {
+   "row": 94,
+   "troop": 110,
+   "cost": 100
+  },
+  {
+   "row": 95,
+   "troop": 111,
+   "cost": 100
+  },
+  {
+   "row": 96,
+   "troop": 115,
+   "cost": 900
+  },
+  {
+   "row": 97,
+   "troop": 116,
+   "cost": 900
+  },
+  {
+   "row": 98,
+   "troop": 118,
+   "cost": 325
+  },
+  {
+   "row": 99,
+   "troop": 119,
+   "cost": 325
+  },
+  {
+   "row": 100,
+   "troop": 121,
+   "cost": 175
+  },
+  {
+   "row": 101,
+   "troop": 122,
+   "cost": 175
+  },
+  {
+   "row": 102,
+   "troop": 124,
+   "cost": 325
+  },
+  {
+   "row": 103,
+   "troop": 125,
+   "cost": 325
+  },
+  {
+   "row": 104,
+   "troop": 126,
+   "cost": 375
+  },
+  {
+   "row": 105,
+   "troop": 127,
+   "cost": 375
+  },
+  {
+   "row": 106,
+   "troop": 128,
+   "cost": 375
+  },
+  {
+   "row": 107,
+   "troop": 131,
+   "cost": 150
+  },
+  {
+   "row": 108,
+   "troop": 132,
+   "cost": 150
+  },
+  {
+   "row": 109,
+   "troop": 133,
+   "cost": 150
+  },
+  {
+   "row": 110,
+   "troop": 135,
+   "cost": 625
+  },
+  {
+   "row": 111,
+   "troop": 136,
+   "cost": 625
+  }
  ]
 }

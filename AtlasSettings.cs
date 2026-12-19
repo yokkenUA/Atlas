@@ -90,8 +90,13 @@ namespace Atlas
         public bool ConquerorsPlanner = true;
         public bool ConquerorsCardLabels = true;
         public bool ConquerorsShowWindow = false;
+        // Army window: recommend the best 8 stacks out of army + reserve (cards marked take/drop).
+        public bool ConquerorsTeam = true;
         // Planner window position once dragged; null = beside the army panel.
         public Vector2? ConquerorsWindowPos = null;
+        // Recruitment Outposts on the atlas: table in the Factions tab + troop label on the node itself.
+        public bool RecruitMapLabels = true;
+        public bool RecruitOpenOnly = false;
         // While any Expedition mod route is selected, drop the labels of Ocean (sea) maps that carry none.
         public bool HideSeaMapsWithoutMod = true;
         public bool ShowBiomeBorder = true;
