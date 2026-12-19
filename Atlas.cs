@@ -457,6 +457,9 @@ namespace Atlas
 
             EnsureProcessHandle();
 
+            // Conquerors battle planner: own window + foreground draw list, independent of the atlas.
+            DrawConquerorsPlanner();
+
             // Auto map-name language: re-slice the content/name overlays live if the GH UI language
             // changed since the last apply (no-op in explicit-override mode once tokens match).
             if (!string.Equals(appliedContentLang, EffectiveLanguage, StringComparison.OrdinalIgnoreCase))

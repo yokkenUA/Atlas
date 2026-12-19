@@ -67,11 +67,8 @@ namespace Atlas
             if (ImGui.SliderInt(this.L("atlas.faction_refresh", "Refresh every"), ref mins, 1, 12,
                     (mins * 5).ToString(CultureInfo.InvariantCulture) + " " + this.L("atlas.faction_min", "min")))
                 Settings.FactionRefreshMinutes = mins * 5;
-            ImGui.Checkbox(this.L("atlas.faction_compact", "Compact layout"), ref Settings.FactionPanelCompact);
-            if (ImGui.Button(this.L("atlas.faction_reset_pos", "Reset window position")))
-                Settings.FactionPanelPos = null;
-            Hint("atlas.faction_pos_hint", "By default the window sits at the right end of the experience bar, next to the army window. Drag it to pin it elsewhere.");
             ImGui.EndDisabled();
+            DrawConquerorsSettings();
         }
 
         // Experience bar resolved by Flags fingerprint (same walk as LootTracker); cached + revalidated.

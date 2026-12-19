@@ -4,3 +4,4 @@ gen_contenttokens.py
 gen_mapcontent.py
 gen_expeditionmods.py
 config/expedition_debug.jsonl
+gen_conquerors.py

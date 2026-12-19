@@ -1,0 +1,2963 @@
+{
+ "version": 1,
+ "troops": [
+  {
+   "row": 0,
+   "id": "Factionless/VaalSavageSpearThrower",
+   "name": "Azak Spearfighter",
+   "power": 7,
+   "life": 611,
+   "damage": 57,
+   "attackMs": 975,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveGargantuan"
+   ],
+   "effectiveVs": [
+    "Gargantuan"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 1,
+   "id": "Factionless/VaalSavageSpearThrowerVeteran",
+   "name": "Azak Spearfighter",
+   "power": 7,
+   "life": 611,
+   "damage": 57,
+   "attackMs": 975,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveGargantuan"
+   ],
+   "effectiveVs": [
+    "Gargantuan"
+   ],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 2,
+   "id": "Factionless/VaalSavageSpearThrowerElite",
+   "name": "Azak Spearfighter",
+   "power": 7,
+   "life": 611,
+   "damage": 57,
+   "attackMs": 975,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveGargantuan"
+   ],
+   "effectiveVs": [
+    "Gargantuan"
+   ],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 3,
+   "id": "Factionless/VaalSavageDagger",
+   "name": "Azak Throatcutter",
+   "power": 3,
+   "life": 336,
+   "damage": 27,
+   "attackMs": 870,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 4,
+   "id": "Factionless/VaalSavageDaggerVeteran",
+   "name": "Azak Throatcutter",
+   "power": 3,
+   "life": 336,
+   "damage": 27,
+   "attackMs": 870,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 5,
+   "id": "Factionless/VaalSavageDaggerElite",
+   "name": "Azak Throatcutter",
+   "power": 3,
+   "life": 336,
+   "damage": 27,
+   "attackMs": 870,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 6,
+   "id": "Factionless/VaalSavageGiant",
+   "name": "Azak Mauler",
+   "power": 11,
+   "life": 1360,
+   "damage": 95,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 7,
+   "id": "Factionless/VaalSavageGiantVeteran",
+   "name": "Azak Mauler",
+   "power": 11,
+   "life": 1360,
+   "damage": 95,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 8,
+   "id": "Factionless/VaalSavageGiantElite",
+   "name": "Azak Mauler",
+   "power": 11,
+   "life": 1360,
+   "damage": 95,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 9,
+   "id": "Factionless/VaalSavageShaman",
+   "name": "Azak Shaman",
+   "power": 7,
+   "life": 184,
+   "damage": 21,
+   "attackMs": 1725,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EmpowersMeleeWithFire"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 10,
+   "id": "Factionless/VaalSavageShamanVeteran",
+   "name": "Azak Shaman",
+   "power": 7,
+   "life": 184,
+   "damage": 21,
+   "attackMs": 1725,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EmpowersMeleeWithFire"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 1
+  },
+  {
+   "row": 11,
+   "id": "Factionless/VaalSavageShamanElite",
+   "name": "Azak Shaman",
+   "power": 7,
+   "life": 184,
+   "damage": 21,
+   "attackMs": 1725,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EmpowersMeleeWithFire"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 2
+  },
+  {
+   "row": 12,
+   "id": "Factionless/ElephantRhino",
+   "name": "Elephant Tortoise",
+   "power": 32,
+   "life": 3392,
+   "damage": 120,
+   "attackMs": 2145,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "EffectiveLightweight"
+   ],
+   "effectiveVs": [
+    "Lightweight"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 13,
+   "id": "Factionless/ElephantRhinoVeteran",
+   "name": "Elephant Tortoise",
+   "power": 32,
+   "life": 3392,
+   "damage": 120,
+   "attackMs": 2145,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "EffectiveLightweight"
+   ],
+   "effectiveVs": [
+    "Lightweight"
+   ],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 14,
+   "id": "Factionless/ElephantRhinoElite",
+   "name": "Elephant Tortoise",
+   "power": 32,
+   "life": 3392,
+   "damage": 120,
+   "attackMs": 2145,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "EffectiveLightweight"
+   ],
+   "effectiveVs": [
+    "Lightweight"
+   ],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 15,
+   "id": "Factionless/Quadrilla",
+   "name": "Quadrilla",
+   "power": 10,
+   "life": 816,
+   "damage": 87,
+   "attackMs": 1995,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "ArmourBreaking"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 16,
+   "id": "Factionless/QuadrillaVeteran",
+   "name": "Quadrilla",
+   "power": 10,
+   "life": 816,
+   "damage": 87,
+   "attackMs": 1995,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "ArmourBreaking"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 17,
+   "id": "Factionless/QuadrillaElite",
+   "name": "Quadrilla",
+   "power": 10,
+   "life": 816,
+   "damage": 87,
+   "attackMs": 1995,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "ArmourBreaking"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 18,
+   "id": "Factionless/BoneCultistShield",
+   "name": "Lost Men Brute",
+   "power": 6,
+   "life": 789,
+   "damage": 38,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 19,
+   "id": "Factionless/BoneCultistShieldVeteran",
+   "name": "Lost Men Brute",
+   "power": 6,
+   "life": 789,
+   "damage": 38,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 20,
+   "id": "Factionless/BoneCultistShieldElite",
+   "name": "Lost Men Brute",
+   "power": 6,
+   "life": 789,
+   "damage": 38,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 21,
+   "id": "Factionless/BoneCultistZealot",
+   "name": "Lost Men Zealot",
+   "power": 7,
+   "life": 184,
+   "damage": 14,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "UnholyMagic",
+    "EmpowersWithLightning",
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 22,
+   "id": "Factionless/BoneCultistZealotVeteran",
+   "name": "Lost Men Zealot",
+   "power": 7,
+   "life": 184,
+   "damage": 14,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "UnholyMagic",
+    "EmpowersWithLightning",
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 1
+  },
+  {
+   "row": 23,
+   "id": "Factionless/BoneCultistZealotElite",
+   "name": "Lost Men Zealot",
+   "power": 7,
+   "life": 184,
+   "damage": 14,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "UnholyMagic",
+    "EmpowersWithLightning",
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 2
+  },
+  {
+   "row": 24,
+   "id": "Factionless/BoneCultistBeast",
+   "name": "Drudge Osseodon",
+   "power": 12,
+   "life": 2368,
+   "damage": 76,
+   "attackMs": 1665,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 25,
+   "id": "Factionless/BoneCultistBeastVeteran",
+   "name": "Drudge Osseodon",
+   "power": 12,
+   "life": 2368,
+   "damage": 76,
+   "attackMs": 1665,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 26,
+   "id": "Factionless/BoneCultistBeastElite",
+   "name": "Drudge Osseodon",
+   "power": 12,
+   "life": 2368,
+   "damage": 76,
+   "attackMs": 1665,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 27,
+   "id": "Factionless/GoblinDrummerConqueors",
+   "name": "Wardrum Kin",
+   "power": 9,
+   "life": 144,
+   "damage": 8,
+   "attackMs": 1500,
+   "tags": [
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "MotivatingPercent"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 28,
+   "id": "Factionless/GoblinDrummerConqueorsVeteran",
+   "name": "Wardrum Kin",
+   "power": 9,
+   "life": 144,
+   "damage": 8,
+   "attackMs": 1500,
+   "tags": [
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "MotivatingPercent"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 29,
+   "id": "Factionless/GoblinDrummerConqueorsElite",
+   "name": "Wardrum Kin",
+   "power": 9,
+   "life": 144,
+   "damage": 8,
+   "attackMs": 1500,
+   "tags": [
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "MotivatingPercent"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 30,
+   "id": "Factionless/GoblinShaman",
+   "name": "Shaman Kin",
+   "power": 5,
+   "life": 128,
+   "damage": 13,
+   "attackMs": 1500,
+   "tags": [
+    "Lightweight",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 31,
+   "id": "Factionless/GoblinShamanVeteran",
+   "name": "Shaman Kin",
+   "power": 5,
+   "life": 128,
+   "damage": 13,
+   "attackMs": 1500,
+   "tags": [
+    "Lightweight",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 1
+  },
+  {
+   "row": 32,
+   "id": "Factionless/GoblinShamanElite",
+   "name": "Shaman Kin",
+   "power": 5,
+   "life": 128,
+   "damage": 13,
+   "attackMs": 1500,
+   "tags": [
+    "Lightweight",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 2
+  },
+  {
+   "row": 33,
+   "id": "Factionless/GoblinStabberNoSkullRider",
+   "name": "Feral Kin",
+   "power": 2,
+   "life": 288,
+   "damage": 8,
+   "attackMs": 1245,
+   "tags": [
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 34,
+   "id": "Factionless/GoblinStabberNoSkullRiderVeteran",
+   "name": "Feral Kin",
+   "power": 2,
+   "life": 288,
+   "damage": 8,
+   "attackMs": 1245,
+   "tags": [
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 35,
+   "id": "Factionless/GoblinStabberNoSkullRiderElite",
+   "name": "Feral Kin",
+   "power": 2,
+   "life": 288,
+   "damage": 8,
+   "attackMs": 1245,
+   "tags": [
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 36,
+   "id": "Factionless/GoblinTamedBeast",
+   "name": "Subdued Behemoth",
+   "power": 18,
+   "life": 1216,
+   "damage": 37,
+   "attackMs": 1665,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 37,
+   "id": "Factionless/GoblinTamedBeastVeteran",
+   "name": "Subdued Behemoth",
+   "power": 18,
+   "life": 1216,
+   "damage": 37,
+   "attackMs": 1665,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 38,
+   "id": "Factionless/GoblinTamedBeastElite",
+   "name": "Subdued Behemoth",
+   "power": 18,
+   "life": 1216,
+   "damage": 37,
+   "attackMs": 1665,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 39,
+   "id": "Factionless/GargoyleGolem",
+   "name": "Gargoyle Demon",
+   "power": 8,
+   "life": 825,
+   "damage": 42,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [
+    "PhysicalResistant"
+   ],
+   "props": [
+    "Sturdy",
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 40,
+   "id": "Factionless/GargoyleGolemVeteran",
+   "name": "Gargoyle Demon",
+   "power": 8,
+   "life": 825,
+   "damage": 42,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [
+    "PhysicalResistant"
+   ],
+   "props": [
+    "Sturdy",
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 41,
+   "id": "Factionless/GargoyleGolemElite",
+   "name": "Gargoyle Demon",
+   "power": 8,
+   "life": 825,
+   "damage": 42,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [
+    "PhysicalResistant"
+   ],
+   "props": [
+    "Sturdy",
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 42,
+   "id": "Factionless/SpinedNecromancer",
+   "name": "Spined Necromancer",
+   "power": 6,
+   "life": 672,
+   "damage": 54,
+   "attackMs": 3315,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "UnholyMagic"
+   ],
+   "effectiveVs": [],
+   "location": 1,
+   "veterancy": 0
+  },
+  {
+   "row": 43,
+   "id": "Factionless/SpinedNecromancerVeteran",
+   "name": "Spined Necromancer",
+   "power": 6,
+   "life": 672,
+   "damage": 54,
+   "attackMs": 3315,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "UnholyMagic"
+   ],
+   "effectiveVs": [],
+   "location": 1,
+   "veterancy": 1
+  },
+  {
+   "row": 44,
+   "id": "Factionless/SpinedNecromancerElite",
+   "name": "Spined Necromancer",
+   "power": 6,
+   "life": 672,
+   "damage": 54,
+   "attackMs": 3315,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "UnholyMagic"
+   ],
+   "effectiveVs": [],
+   "location": 1,
+   "veterancy": 2
+  },
+  {
+   "row": 45,
+   "id": "Factionless/GemlingSniper",
+   "name": "Gemling Sniper",
+   "power": 9,
+   "life": 144,
+   "damage": 18,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 46,
+   "id": "Factionless/GemlingSniperVeteran",
+   "name": "Gemling Sniper",
+   "power": 9,
+   "life": 144,
+   "damage": 18,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 1
+  },
+  {
+   "row": 47,
+   "id": "Factionless/GemlingSniperElite",
+   "name": "Gemling Sniper",
+   "power": 9,
+   "life": 144,
+   "damage": 18,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 2
+  },
+  {
+   "row": 48,
+   "id": "Factionless/GemlingShieldbearer",
+   "name": "Gemling Shieldbearer",
+   "power": 11,
+   "life": 2038,
+   "damage": 42,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 49,
+   "id": "Factionless/GemlingShieldbearerVeteran",
+   "name": "Gemling Shieldbearer",
+   "power": 11,
+   "life": 2038,
+   "damage": 42,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 50,
+   "id": "Factionless/GemlingShieldbearerElite",
+   "name": "Gemling Shieldbearer",
+   "power": 11,
+   "life": 2038,
+   "damage": 42,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 51,
+   "id": "Factionless/StigmataArcher",
+   "name": "Faithful Archer",
+   "power": 9,
+   "life": 144,
+   "damage": 24,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 52,
+   "id": "Factionless/SitgmataAxe",
+   "name": "Righteous Axewielder",
+   "power": 9,
+   "life": 672,
+   "damage": 61,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 53,
+   "id": "Factionless/TwilightOrderCleric",
+   "name": "Twilight Order Priest",
+   "power": 7,
+   "life": 1168,
+   "damage": 17,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 54,
+   "id": "Factionless/TwilightOrderOfficer",
+   "name": "Twilight Order Officer",
+   "power": 8,
+   "life": 736,
+   "damage": 52,
+   "attackMs": 1755,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 55,
+   "id": "Factionless/TwilightOrderZealot",
+   "name": "Twilight Order Soldier",
+   "power": 6,
+   "life": 533,
+   "damage": 50,
+   "attackMs": 1755,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 56,
+   "id": "Ezomyte/CourtGuards/CourtGuard",
+   "name": "Ezomyte Soldier",
+   "power": 4,
+   "life": 512,
+   "damage": 26,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 57,
+   "id": "Ezomyte/CourtGuards/CourtGuardUpgraded",
+   "name": "Ezomyte Champion",
+   "power": 8,
+   "life": 1024,
+   "damage": 52,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 58,
+   "id": "Ezomyte/CourtGuardArcher",
+   "name": "Ezomyte Sharpshooter",
+   "power": 4,
+   "life": 160,
+   "damage": 10,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 59,
+   "id": "Ezomyte/CourtGuardKnight",
+   "name": "Hedge Knight",
+   "power": 8,
+   "life": 608,
+   "damage": 54,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveUndead"
+   ],
+   "effectiveVs": [
+    "Undead"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 60,
+   "id": "Ezomyte/CourtGuardKnightUpgraded",
+   "name": "Royal Knight",
+   "power": 12,
+   "life": 912,
+   "damage": 73,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveUndead",
+    "ImmunityUndeadMagic"
+   ],
+   "effectiveVs": [
+    "Undead"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 61,
+   "id": "Ezomyte/CourtGuardArcherLongRange",
+   "name": "Ezomyte Longbowman",
+   "power": 9,
+   "life": 144,
+   "damage": 12,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageFire",
+    "TargetsBackLine"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 62,
+   "id": "Ezomyte/PictFemaleBow",
+   "name": "Cultist Archer",
+   "power": 7,
+   "life": 64,
+   "damage": 19,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Lightweight",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveBeasts"
+   ],
+   "effectiveVs": [
+    "Beast"
+   ],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 63,
+   "id": "Ezomyte/PictFemaleBowVeteran",
+   "name": "Cultist Archer",
+   "power": 7,
+   "life": 64,
+   "damage": 19,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Lightweight",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveBeasts"
+   ],
+   "effectiveVs": [
+    "Beast"
+   ],
+   "location": 3,
+   "veterancy": 1
+  },
+  {
+   "row": 64,
+   "id": "Ezomyte/PictFemaleBowElite",
+   "name": "Cultist Archer",
+   "power": 7,
+   "life": 64,
+   "damage": 19,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Lightweight",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveBeasts"
+   ],
+   "effectiveVs": [
+    "Beast"
+   ],
+   "location": 3,
+   "veterancy": 2
+  },
+  {
+   "row": 65,
+   "id": "Ezomyte/LivingMercenary",
+   "name": "Ezomyte Cleaver",
+   "power": 6,
+   "life": 736,
+   "damage": 52,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 66,
+   "id": "Ezomyte/LivingMercenaryUpgraded",
+   "name": "Adventurer",
+   "power": 9,
+   "life": 1208,
+   "damage": 56,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 67,
+   "id": "Ezomyte/CorruptedEliteGuard",
+   "name": "Iron Thaumaturgist",
+   "power": 8,
+   "life": 176,
+   "damage": 21,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 68,
+   "id": "Ezomyte/CorruptedEliteGuardUpgraded",
+   "name": "Iron Pyromancer",
+   "power": 13,
+   "life": 298,
+   "damage": 33,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireResistant"
+   ],
+   "props": [
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 69,
+   "id": "Ezomyte/CountessDreamAngel",
+   "name": "Seraph of Blind Devotion",
+   "power": 40,
+   "life": 9000,
+   "damage": 200,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 1,
+   "veterancy": 0
+  },
+  {
+   "row": 70,
+   "id": "Ezomyte/CountessDreamAngelVeteran",
+   "name": "Seraph of Blind Devotion",
+   "power": 40,
+   "life": 9000,
+   "damage": 200,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 1,
+   "veterancy": 1
+  },
+  {
+   "row": 71,
+   "id": "Ezomyte/CountessDreamAngelElite",
+   "name": "Seraph of Blind Devotion",
+   "power": 40,
+   "life": 9000,
+   "damage": 200,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 1,
+   "veterancy": 2
+  },
+  {
+   "row": 72,
+   "id": "Ezomyte/TwigMonsterCaster",
+   "name": "Skeleton Spriggan",
+   "power": 6,
+   "life": 192,
+   "damage": 23,
+   "attackMs": 1335,
+   "tags": [
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 73,
+   "id": "Ezomyte/TwigMonsterCasterUpgraded",
+   "name": "Druidic Spriggans",
+   "power": 9,
+   "life": 192,
+   "damage": 35,
+   "attackMs": 1335,
+   "tags": [
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 74,
+   "id": "Ezomyte/PictFemaleStaff",
+   "name": "Cultist Witch",
+   "power": 6,
+   "life": 96,
+   "damage": 24,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 75,
+   "id": "Ezomyte/PictFemaleStaffUpgraded",
+   "name": "Cultist Soothsayer",
+   "power": 10,
+   "life": 128,
+   "damage": 32,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BuffsAllies"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 76,
+   "id": "Maraketh/MutewindWomanSpear",
+   "name": "Faridun Spearwoman",
+   "power": 5,
+   "life": 464,
+   "damage": 32,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Lightweight",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveBeasts"
+   ],
+   "effectiveVs": [
+    "Beast"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 77,
+   "id": "Maraketh/MutewindWomanJavelin",
+   "name": "Faridun Javelineer",
+   "power": 5,
+   "life": 464,
+   "damage": 24,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "ThrownWeapon"
+   ],
+   "effectiveVs": [],
+   "location": 2,
+   "veterancy": 0
+  },
+  {
+   "row": 78,
+   "id": "Maraketh/MutewindWomanSpearElite",
+   "name": "Faridun Impaler",
+   "power": 11,
+   "life": 752,
+   "damage": 76,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 79,
+   "id": "Maraketh/MutewindManSpearShield",
+   "name": "Faridun Heavy Infantry",
+   "power": 7,
+   "life": 1163,
+   "damage": 33,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 80,
+   "id": "Maraketh/MutewindManDualSword",
+   "name": "Faridun Swordsman",
+   "power": 6,
+   "life": 352,
+   "damage": 32,
+   "attackMs": 1395,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 81,
+   "id": "Maraketh/MutewindBanditExecutioner",
+   "name": "Faridun Butcher",
+   "power": 13,
+   "life": 400,
+   "damage": 100,
+   "attackMs": 1995,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveHumans"
+   ],
+   "effectiveVs": [
+    "Human"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 82,
+   "id": "Maraketh/FarudinCorpseStrider",
+   "name": "Faridun Corpse Strider",
+   "power": 21,
+   "life": 2448,
+   "damage": 62,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "DamageLightning",
+    "ThrownWeapon"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 83,
+   "id": "Maraketh/FarudinLocustWarlock",
+   "name": "Faridun Tormentor",
+   "power": 7,
+   "life": 80,
+   "damage": 10,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "DazeRanged",
+    "UnholyMagic"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 84,
+   "id": "Maraketh/FarudinLocustWarlockUpgraded",
+   "name": "Faridun Plaguebringer",
+   "power": 11,
+   "life": 144,
+   "damage": 18,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "DazeRanged",
+    "UnholyMagic"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 85,
+   "id": "Maraketh/SerpentClan",
+   "name": "Serpent Clan",
+   "power": 6,
+   "life": 704,
+   "damage": 28,
+   "attackMs": 1005,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "DazesFrontline"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 86,
+   "id": "Maraketh/SerpentClanElite",
+   "name": "Bewitching Serpent",
+   "power": 11,
+   "life": 1360,
+   "damage": 70,
+   "attackMs": 1005,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "DazesFrontline"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 87,
+   "id": "Maraketh/ChimeraCreature",
+   "name": "Chained Chimera",
+   "power": 31,
+   "life": 4912,
+   "damage": 78,
+   "attackMs": 1500,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "DamageFire",
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 88,
+   "id": "Maraketh/ChimeraCreatureVeteran",
+   "name": "Chained Chimera",
+   "power": 31,
+   "life": 4912,
+   "damage": 78,
+   "attackMs": 1500,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "DamageFire",
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 89,
+   "id": "Maraketh/ChimeraCreatureElite",
+   "name": "Chained Chimera",
+   "power": 31,
+   "life": 4912,
+   "damage": 78,
+   "attackMs": 1500,
+   "tags": [
+    "Beast",
+    "Gargantuan",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "DamageFire",
+    "HitsTwice"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 90,
+   "id": "Karui/KaruiTrawler",
+   "name": "Tasalio Trawler",
+   "power": 7,
+   "life": 592,
+   "damage": 46,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "DamageCold",
+    "EffectiveBeasts"
+   ],
+   "effectiveVs": [
+    "Beast"
+   ],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 91,
+   "id": "Karui/JadeWomanHalberd",
+   "name": "Honoured Warmaster",
+   "power": 13,
+   "life": 1568,
+   "damage": 89,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [
+    "LightningResistant"
+   ],
+   "props": [
+    "Grounded"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 92,
+   "id": "Karui/KaruiSpearfisher",
+   "name": "Spearfisher",
+   "power": 7,
+   "life": 304,
+   "damage": 26,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "EffectiveBeasts",
+    "ThrownWeapon"
+   ],
+   "effectiveVs": [
+    "Beast"
+   ],
+   "location": 2,
+   "veterancy": 0
+  },
+  {
+   "row": 93,
+   "id": "Karui/KaruiJadeSpearSpiritFemale",
+   "name": "Jade Spearwoman",
+   "power": 15,
+   "life": 587,
+   "damage": 80,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [
+    "LightningResistant"
+   ],
+   "props": [
+    "Grounded",
+    "ThrownWeapon"
+   ],
+   "effectiveVs": [],
+   "location": 2,
+   "veterancy": 0
+  },
+  {
+   "row": 94,
+   "id": "Karui/LivingKaruiOneHandMace",
+   "name": "Karui Warrior",
+   "power": 6,
+   "life": 1376,
+   "damage": 32,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 95,
+   "id": "Karui/KaruiAxeSpirit",
+   "name": "Jade Warrior",
+   "power": 11,
+   "life": 1995,
+   "damage": 44,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [
+    "LightningResistant"
+   ],
+   "props": [
+    "Grounded"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 96,
+   "id": "Karui/KaruiWarriorHorn",
+   "name": "Ancestral Hornbearer",
+   "power": 7,
+   "life": 720,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "MotivatingPercent"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 97,
+   "id": "Karui/KaruiWarriorHornVeteran",
+   "name": "Ancestral Hornbearer",
+   "power": 7,
+   "life": 720,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "MotivatingPercent"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 98,
+   "id": "Karui/KaruiWarriorHornElite",
+   "name": "Ancestral Hornbearer",
+   "power": 7,
+   "life": 720,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "MotivatingPercent"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 99,
+   "id": "Karui/KaruiTwoHandAxe",
+   "name": "Ancestral Warrior",
+   "power": 9,
+   "life": 1760,
+   "damage": 45,
+   "attackMs": 1500,
+   "tags": [
+    "Human",
+    "Melee"
+   ],
+   "resists": [
+    "FireVulnerable"
+   ],
+   "props": [
+    "ArmourBreaking"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 100,
+   "id": "Karui/KaruiDemolisher",
+   "name": "Blackbark Demolisher",
+   "power": 16,
+   "life": 2928,
+   "damage": 64,
+   "attackMs": 1500,
+   "tags": [
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "ArmourBreaking",
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 101,
+   "id": "Karui/KaruiSoulCaster",
+   "name": "Ancestral Channeler",
+   "power": 8,
+   "life": 224,
+   "damage": 31,
+   "attackMs": 1500,
+   "tags": [
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable",
+    "ColdVulnerable",
+    "LightningVulnerable"
+   ],
+   "props": [
+    "Intangible",
+    "DamageCold"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 102,
+   "id": "Karui/KaruiSoulCasterUpgraded",
+   "name": "Ancestral Guide",
+   "power": 14,
+   "life": 480,
+   "damage": 45,
+   "attackMs": 1500,
+   "tags": [
+    "Ranged"
+   ],
+   "resists": [
+    "FireVulnerable",
+    "ColdVulnerable",
+    "LightningVulnerable"
+   ],
+   "props": [
+    "Intangible",
+    "DamageCold",
+    "AlliesIntangible"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 103,
+   "id": "Karui/KaruiHulk",
+   "name": "Primal Spirit",
+   "power": 10,
+   "life": 1560,
+   "damage": 70,
+   "attackMs": 1500,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "Unstoppable"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 104,
+   "id": "Karui/KaruiCalderaRavager",
+   "name": "Ngamahu Ravager",
+   "power": 16,
+   "life": 1880,
+   "damage": 90,
+   "attackMs": 1500,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable"
+   ],
+   "props": [
+    "Unstoppable",
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 105,
+   "id": "Karui/KaruiCalderaRavagerUpgraded",
+   "name": "Ngamahu Devastator",
+   "power": 26,
+   "life": 1936,
+   "damage": 152,
+   "attackMs": 1500,
+   "tags": [
+    "Beast",
+    "Melee"
+   ],
+   "resists": [
+    "LightningVulnerable",
+    "FireResistant"
+   ],
+   "props": [
+    "Unstoppable",
+    "DamageFire"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 106,
+   "id": "Vampire/Ghoul",
+   "name": "Skulking Ghoul",
+   "power": 1,
+   "life": 144,
+   "damage": 8,
+   "attackMs": 1275,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 107,
+   "id": "Vampire/GhoulVeteran",
+   "name": "Skulking Ghoul",
+   "power": 1,
+   "life": 144,
+   "damage": 8,
+   "attackMs": 1275,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 108,
+   "id": "Vampire/GhoulElite",
+   "name": "Skulking Ghoul",
+   "power": 1,
+   "life": 144,
+   "damage": 8,
+   "attackMs": 1275,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 109,
+   "id": "Vampire/WingedCreature",
+   "name": "Winged Horror",
+   "power": 4,
+   "life": 64,
+   "damage": 16,
+   "attackMs": 1005,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 0
+  },
+  {
+   "row": 110,
+   "id": "Vampire/WingedCreatureVeteran",
+   "name": "Winged Horror",
+   "power": 4,
+   "life": 64,
+   "damage": 16,
+   "attackMs": 1005,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 1
+  },
+  {
+   "row": 111,
+   "id": "Vampire/WingedCreatureElite",
+   "name": "Winged Horror",
+   "power": 4,
+   "life": 64,
+   "damage": 16,
+   "attackMs": 1005,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "DamageLightning"
+   ],
+   "effectiveVs": [],
+   "location": 3,
+   "veterancy": 2
+  },
+  {
+   "row": 112,
+   "id": "Vampire/BloodHorde",
+   "name": "Blood Horde",
+   "power": 7,
+   "life": 1392,
+   "damage": 44,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 113,
+   "id": "Vampire/BloodHordeUpgraded",
+   "name": "Blood Army",
+   "power": 14,
+   "life": 2304,
+   "damage": 103,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 114,
+   "id": "Vampire/ChimeraElite",
+   "name": "Sanguar Chimera",
+   "power": 36,
+   "life": 3600,
+   "damage": 125,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "Unleashed"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 115,
+   "id": "Vampire/ChimeraEliteVeteran",
+   "name": "Sanguar Chimera",
+   "power": 36,
+   "life": 3600,
+   "damage": 125,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "Unleashed"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 116,
+   "id": "Vampire/ChimeraEliteElite",
+   "name": "Sanguar Chimera",
+   "power": 36,
+   "life": 3600,
+   "damage": 125,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "Unleashed"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 117,
+   "id": "Vampire/StigmataArcher",
+   "name": "Bloodbound Archer",
+   "power": 13,
+   "life": 160,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "SiphoningShot"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 118,
+   "id": "Vampire/StigmataArcherVeteran",
+   "name": "Bloodbound Archer",
+   "power": 13,
+   "life": 160,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "SiphoningShot"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 119,
+   "id": "Vampire/StigmataArcherElite",
+   "name": "Bloodbound Archer",
+   "power": 13,
+   "life": 160,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "SiphoningShot"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 120,
+   "id": "Vampire/ExecratusSpear",
+   "name": "Execratus Poleaxe",
+   "power": 7,
+   "life": 328,
+   "damage": 21,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "NeverRemoved"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 121,
+   "id": "Vampire/ExecratusSpearVeteran",
+   "name": "Execratus Poleaxe",
+   "power": 7,
+   "life": 328,
+   "damage": 21,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "NeverRemoved"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 122,
+   "id": "Vampire/ExecratusSpearElite",
+   "name": "Execratus Poleaxe",
+   "power": 7,
+   "life": 328,
+   "damage": 21,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "NeverRemoved"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 123,
+   "id": "Vampire/StigmataAxe",
+   "name": "Bloodbound Axewielder",
+   "power": 13,
+   "life": 1616,
+   "damage": 280,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "AlwaysRemoved"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 124,
+   "id": "Vampire/StigmataAxeVeteran",
+   "name": "Bloodbound Axewielder",
+   "power": 13,
+   "life": 1616,
+   "damage": 280,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "AlwaysRemoved"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 125,
+   "id": "Vampire/StigmataAxeElite",
+   "name": "Bloodbound Axewielder",
+   "power": 13,
+   "life": 1616,
+   "damage": 280,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "AlwaysRemoved"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 126,
+   "id": "Vampire/Cleric",
+   "name": "Bloodbound Priest",
+   "power": 15,
+   "life": 2160,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 127,
+   "id": "Vampire/ClericVeteran",
+   "name": "Bloodbound Priest",
+   "power": 15,
+   "life": 2160,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 128,
+   "id": "Vampire/ClericElite",
+   "name": "Bloodbound Priest",
+   "power": 15,
+   "life": 2160,
+   "damage": 40,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Ranged"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 129,
+   "id": "Vampire/Officer",
+   "name": "Bloodbound Officer",
+   "power": 10,
+   "life": 1664,
+   "damage": 48,
+   "attackMs": 1755,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 130,
+   "id": "Vampire/OfficerUpgraded",
+   "name": "Bloodbound Retinue",
+   "power": 15,
+   "life": 2800,
+   "damage": 100,
+   "attackMs": 1755,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "BuffAlliedLife"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 131,
+   "id": "Vampire/Zealot",
+   "name": "Bloodbound Soldier",
+   "power": 6,
+   "life": 918,
+   "damage": 32,
+   "attackMs": 1755,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 132,
+   "id": "Vampire/ZealotVeteran",
+   "name": "Bloodbound Soldier",
+   "power": 6,
+   "life": 918,
+   "damage": 32,
+   "attackMs": 1755,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 133,
+   "id": "Vampire/ZealotElite",
+   "name": "Bloodbound Soldier",
+   "power": 6,
+   "life": 918,
+   "damage": 32,
+   "attackMs": 1755,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "BlocksRanged"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  },
+  {
+   "row": 134,
+   "id": "Vampire/WereWyvern",
+   "name": "Wyvern Bat",
+   "power": 25,
+   "life": 2816,
+   "damage": 87,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "DazesFrontline"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 0
+  },
+  {
+   "row": 135,
+   "id": "Vampire/WereWyvernVeteran",
+   "name": "Wyvern Bat",
+   "power": 25,
+   "life": 2816,
+   "damage": 87,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "DazesFrontline"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 1
+  },
+  {
+   "row": 136,
+   "id": "Vampire/WereWyvernElite",
+   "name": "Wyvern Bat",
+   "power": 25,
+   "life": 2816,
+   "damage": 87,
+   "attackMs": 1500,
+   "tags": [
+    "Undead",
+    "Melee"
+   ],
+   "resists": [],
+   "props": [
+    "Vampiric",
+    "DazesFrontline"
+   ],
+   "effectiveVs": [],
+   "location": 0,
+   "veterancy": 2
+  }
+ ]
+}

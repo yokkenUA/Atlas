@@ -43,6 +43,10 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
 - **Show Biome Border** — colour each node's border by biome.
 - **Layout Settings** — nudge / scale the labels.
 - **Map Groups** — colour-code custom lists of maps (Citadels, Towers, …).
+- **Factions** — faction standings window. In a Conquerors of Wraeclast battle (campaign and
+  endgame) Atlas also suggests a deployment: each suggested army card and its square on the
+  battlefield get the same colour and number. The planner is always on and switches itself off
+  while the separate Conquerors plugin is enabled.
 
 ## Credits
 

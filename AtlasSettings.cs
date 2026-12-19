@@ -86,6 +86,12 @@ namespace Atlas
         public int FactionRefreshMinutes = 30;    // API poll period, 5..60 in steps of 5
         // Window position once the user drags it; null = auto (pinned beside the XP bar like LootTracker).
         public Vector2? FactionPanelPos = null;
+        // Conquerors battle planner (Battlefield: suggested placement window + army-card slot labels).
+        public bool ConquerorsPlanner = true;
+        public bool ConquerorsCardLabels = true;
+        public bool ConquerorsShowWindow = false;
+        // Planner window position once dragged; null = beside the army panel.
+        public Vector2? ConquerorsWindowPos = null;
         // While any Expedition mod route is selected, drop the labels of Ocean (sea) maps that carry none.
         public bool HideSeaMapsWithoutMod = true;
         public bool ShowBiomeBorder = true;
