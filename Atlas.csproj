@@ -6,8 +6,8 @@
          string (NuGet.targets rejects it outright), so the assembly version stays numeric and the
          literal build name rides in InformationalVersion — that is what the DLL shows as its
          product version. -->
-    <Version>1.0.5</Version>
-    <InformationalVersion>1.0.5</InformationalVersion>
+    <Version>1.0.6</Version>
+    <InformationalVersion>1.0.6</InformationalVersion>
     <PluginRepository>https://github.com/yokkenUA/Atlas</PluginRepository>
     <PluginGameHelperMin>3.0.9</PluginGameHelperMin>
     <PluginConflicts>Atlas2</PluginConflicts>

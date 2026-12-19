@@ -145,6 +145,188 @@ namespace Atlas
             if (Settings.ShowFactionPanel)
                 Diag(diagFactionPanelTicks != 0 ? DiagLevel.Ok : DiagLevel.Warn, "faction window last drawn: " + DiagAgo(diagFactionPanelTicks));
             Diag(DiagLevel.Info, "nodes in cache " + nodeCache.Count + ", cache stamp " + nodeCacheStamp);
+
+            DiagAtlasWalk();
+            foreach (var (lv, text) in diagWalk)
+                Diag(lv, text);
+        }
+
+        // ── atlas panel resolution trace (re-run every 2 s while the window is open) ──────────
+        private long diagWalkNext;
+        private List<(DiagLevel, string)> diagWalk = new();
+
+        private static string DiagFp(uint flags) =>
+            "0x" + (flags & ~IsVisibleMask).ToString("X", CultureInfo.InvariantCulture) + ((flags & IsVisibleMask) != 0 ? "V" : "h");
+
+        // Leaf → GameUi as "GameUi[i][j]..." with each element's fp (V visible / h hidden).
+        private static string DiagAncestry(IntPtr addr, IntPtr gameUi, out bool allVisible)
+        {
+            allVisible = true;
+            var parts = new List<string>();
+            var cur = addr;
+            for (int guard = 0; guard < 16 && cur != IntPtr.Zero && cur != gameUi; guard++)
+            {
+                var b = Read<GameOffsets.Objects.UiElement.UiElementBaseOffset>(cur);
+                if ((b.Flags & IsVisibleMask) == 0)
+                    allVisible = false;
+                int idx = -1;
+                if (b.ParentPtr != IntPtr.Zero)
+                {
+                    var p = Read<UiElement>(b.ParentPtr);
+                    for (int i = 0, n = Math.Min(p.Length, 30000); i < n; i++)
+                        if (p.GetChildAddress(i) == cur)
+                        {
+                            idx = i;
+                            break;
+                        }
+                }
+                parts.Add("[" + idx.ToString(CultureInfo.InvariantCulture) + "]" + DiagFp(b.Flags));
+                if (b.ParentPtr == cur)
+                    break;
+                cur = b.ParentPtr;
+            }
+            parts.Reverse();
+            return (cur == gameUi ? "GameUi" : "?(" + cur.ToString("X") + ")") + string.Concat(parts);
+        }
+
+        private void DiagAtlasWalk()
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (now < diagWalkNext)
+                return;
+            diagWalkNext = now + Stopwatch.Frequency * 2;
+            var res = new List<(DiagLevel, string)>();
+            try
+            {
+                var gameUi = Core.States.InGameStateObject?.GameUi?.Address ?? IntPtr.Zero;
+                if (gameUi == IntPtr.Zero)
+                {
+                    res.Add((DiagLevel.Fail, "atlas walk: GameUi is 0"));
+                    diagWalk = res;
+                    return;
+                }
+                var root = Read<UiElement>(gameUi);
+                res.Add((DiagLevel.Info, $"input: GH controller mode={YN(Core.GHSettings.EnableControllerMode)}, Atlas controller mode={YN(Settings.ControllerMode)}; GameUi {DiagFp(root.Flags)} with {root.Length} children"));
+
+                var resolved = GetAtlasPanelAddress();
+                string resolvedPath = null;
+                if (resolved == IntPtr.Zero)
+                    res.Add((DiagLevel.Warn, "resolved node list: none"));
+                else
+                {
+                    resolvedPath = DiagAncestry(resolved, gameUi, out bool rv);
+                    res.Add((rv ? DiagLevel.Ok : DiagLevel.Warn, "resolved node list: " + resolvedPath + (rv ? "" : "  (hidden element on the path)")));
+                }
+
+                DiagChain("mouse chain", KbMouseChain, KbMouseGateStep, gameUi, res);
+                DiagChain("controller chain", ControllerChain, ControllerGateStep, gameUi, res);
+                DiagScanNodeLists(gameUi, resolvedPath, res);
+            }
+            catch (Exception ex)
+            {
+                res.Add((DiagLevel.Fail, "atlas walk threw " + ex.GetType().Name + ": " + ex.Message));
+            }
+            diagWalk = res;
+        }
+
+        // Breadth-first replay of WalkFp: per step how many children carry the expected fp, visible / hidden.
+        private void DiagChain(string name, uint[] fps, int gateStep, IntPtr gameUi, List<(DiagLevel, string)> res)
+        {
+            var sb = new StringBuilder(name + ":");
+            var parents = new List<IntPtr> { gameUi };
+            for (int step = 0; step < fps.Length; step++)
+            {
+                uint target = fps[step] & ~IsVisibleMask;
+                int vis = 0, hid = 0;
+                var next = new List<IntPtr>();
+                foreach (var p in parents)
+                {
+                    var el = Read<UiElement>(p);
+                    int n = el.Length;
+                    if (n <= 0 || n > 5000)
+                        continue;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var c = el.GetChildAddress(i);
+                        if (c == IntPtr.Zero)
+                            continue;
+                        uint f = Read<uint>(IntPtr.Add(c, NodeFlagsOffset));
+                        if ((f & ~IsVisibleMask) != target)
+                            continue;
+                        bool v = (f & IsVisibleMask) != 0;
+                        if (v) vis++; else hid++;
+                        if (step == gateStep && !v)
+                            continue;   // WalkFp requires a visible gate
+                        if (next.Count < 64)
+                            next.Add(c);
+                    }
+                }
+                sb.Append(CultureInfo.InvariantCulture, $" {step + 1}:0x{target:X}={vis}V/{hid}h");
+                parents = next;
+                if (parents.Count == 0)
+                {
+                    sb.Append(" → dead end");
+                    res.Add((DiagLevel.Info, sb.ToString()));
+                    return;
+                }
+            }
+            int lists = 0, visLists = 0;
+            foreach (var p in parents)
+                if (HasAtlasNodeChild(p))
+                {
+                    lists++;
+                    if ((Read<uint>(IntPtr.Add(p, NodeFlagsOffset)) & IsVisibleMask) != 0)
+                        visLists++;
+                }
+            sb.Append(CultureInfo.InvariantCulture, $" → leaves with atlas nodes {lists} (visible {visLists})");
+            res.Add((DiagLevel.Info, sb.ToString()));
+        }
+
+        // Independent of the fingerprints: every container under GameUi that holds atlas map nodes,
+        // with its full index path + fp chain, so a changed fp / layout shows up directly.
+        private void DiagScanNodeLists(IntPtr gameUi, string resolvedPath, List<(DiagLevel, string)> res)
+        {
+            var queue = new Queue<(IntPtr Addr, int Depth)>();
+            queue.Enqueue((gameUi, 0));
+            int visited = 0, found = 0, foundVisible = 0;
+            bool resolvedSeenVisible = false;
+            while (queue.Count > 0 && visited < 20000 && found < 6)
+            {
+                var (addr, depth) = queue.Dequeue();
+                visited++;
+                var el = Read<UiElement>(addr);
+                int n = el.Length;
+                if (n <= 0 || n > 30000)
+                    continue;
+                if (depth > 0 && HasAtlasNodeChild(addr))
+                {
+                    found++;
+                    var path = DiagAncestry(addr, gameUi, out bool allVis);
+                    if (allVis)
+                        foundVisible++;
+                    if (allVis && path == resolvedPath)
+                        resolvedSeenVisible = true;
+                    res.Add((allVis ? DiagLevel.Ok : DiagLevel.Info,
+                        $"node list found by scan ({n} children, {(allVis ? "VISIBLE" : "hidden")}): {path}"));
+                    continue;
+                }
+                if (n > 400 || depth >= 8)
+                    continue;
+                for (int i = 0; i < n; i++)
+                {
+                    var c = el.GetChildAddress(i);
+                    if (c != IntPtr.Zero)
+                        queue.Enqueue((c, depth + 1));
+                }
+            }
+            if (found == 0)
+                res.Add((DiagLevel.Warn, $"scan: no container with atlas map nodes under GameUi ({visited} elements checked)"));
+            else if (foundVisible == 0)
+                res.Add((DiagLevel.Info, "scan: no VISIBLE node list — atlas closed? (open it and look again)"));
+            else if (!resolvedSeenVisible)
+                res.Add((DiagLevel.Fail, "scan: a VISIBLE node list exists but the plugin resolved a different one — fingerprint chain mismatch, compare the fp chains above"));
+            else
+                res.Add((DiagLevel.Ok, "scan: the resolved node list is the visible one"));
         }
 
         private void DiagSectionDetect()
