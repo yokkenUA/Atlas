@@ -125,6 +125,8 @@ namespace Atlas
         }
 
         private string conqDataError;
+        private string conqRosterFail;   // why ConqReadRoster left Roster null (diagnostics)
+        private int conqRosterEmptySlots;
         // Troop ids read from game memory that conquerors.json does not know (stale json after a patch).
         private readonly HashSet<string> conqUnknownIds = new(StringComparer.Ordinal);
 
@@ -380,58 +382,95 @@ namespace Atlas
             var cardsEl = Read<UiElement>(cards);
             if (cardsEl.Length < 1 || cardsEl.Length > 8)
                 return false;
-            var portrait = ConqWalk(cardsEl.GetChildAddress(0), 0);
-            if (portrait == IntPtr.Zero)
+            // Slots emptied by the player (stack moved back to reserve) hold no portrait, so any slot
+            // with a known troop identifies the window, not just slot 0.
+            for (int i = 0; i < cardsEl.Length; i++)
+            {
+                var portrait = ConqWalk(cardsEl.GetChildAddress(i), 0);
+                if (portrait == IntPtr.Zero)
+                    continue;
+                var rowPtr = Read<IntPtr>(IntPtr.Add(portrait, ConqPortraitDataOffset));
+                var idPtr = rowPtr == IntPtr.Zero ? IntPtr.Zero : Read<IntPtr>(rowPtr);
+                if (idPtr == IntPtr.Zero)
+                    continue;   // empty slot
+                var id = ReadWideString(idPtr, 128);
+                if (!string.IsNullOrEmpty(id) && conqById.ContainsKey(id))
+                    return true;
+                ConqNoteUnknownId(id, "deploy-window");
                 return false;
-            var rowPtr = Read<IntPtr>(IntPtr.Add(portrait, ConqPortraitDataOffset));
-            var idPtr = rowPtr == IntPtr.Zero ? IntPtr.Zero : Read<IntPtr>(rowPtr);
-            if (idPtr == IntPtr.Zero)
-                return false;
-            var id = ReadWideString(idPtr, 128);
-            if (!string.IsNullOrEmpty(id) && conqById.ContainsKey(id))
-                return true;
-            ConqNoteUnknownId(id, "deploy-window");
+            }
             return false;
         }
 
         // Army cards: window[5][0][1]; placed stacks stay in the panel, card child[1] visible = placed.
         private void ConqReadRoster(ConqBattle state, IntPtr window)
         {
+            conqRosterFail = null;
             var panel = ConqWalk(window, ConqArmyPanelChild);
             if (panel == IntPtr.Zero)
+            {
+                conqRosterFail = $"window[{ConqArmyPanelChild}] missing";
                 return;
+            }
             state.PanelAddress = panel;
             var group = ConqWalk(panel, 0);
             if (group == IntPtr.Zero)
+            {
+                conqRosterFail = "panel[0] missing";
                 return;
+            }
             var siege = Read<UiElement>(group).GetChildAddress(0);
             state.SiegeVisible = siege != IntPtr.Zero && Read<UiElement>(siege).IsVisible;
             var cardsAddr = Read<UiElement>(group).GetChildAddress(1);
             if (cardsAddr == IntPtr.Zero)
+            {
+                conqRosterFail = "panel[0][1] (cards) missing";
                 return;
+            }
             var cardsEl = Read<UiElement>(cardsAddr);
             int n = cardsEl.Length;
             if (!cardsEl.IsVisible || n < 1 || n > 8)
+            {
+                conqRosterFail = $"cards list visible={cardsEl.IsVisible} flags=0x{cardsEl.Flags:X} count={n} (need visible, 1..8)";
                 return;
+            }
+            // 8 slots; a filled slot = [portrait, placed-mark], an emptied one keeps only a hidden
+            // element whose troop row (+0x2D8) is null (live 1.0, stack moved back to reserve).
             var cards = new List<ConqCard>(n);
+            int empty = 0;
             for (int i = 0; i < n; i++)
             {
                 var cardAddr = cardsEl.GetChildAddress(i);
                 if (cardAddr == IntPtr.Zero)
-                    return;
+                {
+                    empty++;
+                    continue;
+                }
                 var cardEl = Read<UiElement>(cardAddr);
                 var portrait = cardEl.GetChildAddress(0);
                 if (portrait == IntPtr.Zero)
-                    return;
+                {
+                    empty++;
+                    continue;
+                }
                 var data = IntPtr.Add(portrait, ConqPortraitDataOffset);
                 var rowPtr = Read<IntPtr>(data);
                 int count = Read<int>(IntPtr.Add(data, 0x10));
-                if (rowPtr == IntPtr.Zero || count < 1 || count > 100000)
+                if (rowPtr == IntPtr.Zero)
+                {
+                    empty++;
+                    continue;
+                }
+                if (count < 1 || count > 100000)
+                {
+                    conqRosterFail = $"card {i}/{n}: troop row set but count {count} (card has {cardEl.Length} children)";
                     return;
+                }
                 var idPtr = Read<IntPtr>(rowPtr);
                 var id = idPtr == IntPtr.Zero ? string.Empty : ReadWideString(idPtr, 128);
                 if (string.IsNullOrEmpty(id) || !conqById.TryGetValue(id, out var troop))
                 {
+                    conqRosterFail = $"card {i}/{n}: unknown troop id '{id}'";
                     ConqNoteUnknownId(id, "deploy-card");
                     ConqWarnOnce("c:" + id, $"Conquerors: unknown roster troop '{id}', army panel ignored");
                     return;
@@ -439,6 +478,12 @@ namespace Atlas
                 var mark = cardEl.GetChildAddress(1);
                 bool placed = mark != IntPtr.Zero && Read<UiElement>(mark).IsVisible;
                 cards.Add(new ConqCard { Address = cardAddr, Id = id, Count = count, Placed = placed, T = troop });
+            }
+            conqRosterEmptySlots = empty;
+            if (cards.Count == 0)
+            {
+                conqRosterFail = $"all {n} army slots are empty";
+                return;
             }
             state.Roster = cards;
         }

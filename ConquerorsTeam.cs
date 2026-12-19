@@ -200,10 +200,14 @@ namespace Atlas
             if (ac.Length < 1 || ac.Length > TeamSize)
                 return false;
             depth = 3;
-            if (TeamReadCard(ac.GetChildAddress(0), true) == null)
-                return false;
-            depth = 4;
-            return true;
+            // Any army slot with a known troop (slots the player emptied carry none).
+            for (int i = 0; i < ac.Length; i++)
+                if (TeamReadCard(ac.GetChildAddress(i), true) != null)
+                {
+                    depth = 4;
+                    return true;
+                }
+            return false;
         }
 
         // Screen rect with the game's scroll semantics (as RunecraftHelper): a child flagged ModifyPos is

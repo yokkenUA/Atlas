@@ -491,7 +491,7 @@ namespace Atlas
             Diag(DiagLevel.Info, $"last poll {DiagAgo(teamDiagTicks)}, GameUi children {teamDiagRootCount}, cached window index {teamWindowIndex}");
             if (teamDiagFail != null)
                 Diag(DiagLevel.Warn, teamDiagFail + (teamDiagFail.StartsWith("army window not found", StringComparison.Ordinal)
-                    ? " (expected while the army window is closed; shape steps 1=root 2 children, 2=army+reserve lists, 3=1..8 army cards, 4=first card is a known troop)"
+                    ? " (expected while the army window is closed; shape steps 1=root 2 children, 2=army+reserve lists, 3=1..8 army cards, 4=an army card is a known troop)"
                     : string.Empty));
             else
                 Diag(DiagLevel.Ok, "army window found and visible: " + teamDiagCards);
@@ -537,14 +537,16 @@ namespace Atlas
             Diag(DiagLevel.Ok, $"grid {s.Rows}x{s.Cols}, siege visible={YN(s.SiegeVisible)} slot={s.SiegeSlot}");
             Diag(s.GeometryOk ? DiagLevel.Ok : DiagLevel.Warn,
                 $"ownPt={s.OwnPt} enemyPt={s.EnemyPt} cell={s.CellLen}x{s.CellWid} gap={s.GapRow}/{s.GapCol} geometryOk={YN(s.GeometryOk)}");
-            Diag(conqCamOk ? DiagLevel.Ok : DiagLevel.Warn, $"battle camera ok={YN(conqCamOk)} viewport={conqCamViewport}");
+            Diag(conqCamOk ? DiagLevel.Ok : DiagLevel.Info, conqCamOk
+                ? $"battle camera ok, viewport={conqCamViewport}"
+                : "battle camera not read yet (read only when ground marks are drawn, i.e. once there is a suggestion)");
             Diag(s.Enemy.Count > 0 ? DiagLevel.Ok : DiagLevel.Warn, "enemy stacks " + s.Enemy.Count + ": "
                 + string.Join("; ", s.Enemy.Select(e => $"r{e.Row}c{e.Col} {e.Id}×{e.Count}")));
             Diag(DiagLevel.Info, "own placed " + s.Own.Count + ": " + string.Join("; ", s.Own.Select(e => $"r{e.Row}c{e.Col} {e.Id}×{e.Count}")));
             if (s.Roster == null)
-                Diag(DiagLevel.Fail, "roster (army panel) not found");
+                Diag(DiagLevel.Fail, "roster (army panel) not read: " + (conqRosterFail ?? "?"));
             else
-                Diag(DiagLevel.Ok, "roster " + s.Roster.Count + ": " + string.Join("; ", s.Roster.Select(c => $"{c.Id}×{c.Count}{(c.Placed ? " placed" : string.Empty)}")));
+                Diag(DiagLevel.Ok, "roster " + s.Roster.Count + " (+" + conqRosterEmptySlots + " empty slots): " + string.Join("; ", s.Roster.Select(c => $"{c.Id}×{c.Count}{(c.Placed ? " placed" : string.Empty)}")));
             ConqPlanResult plan;
             lock (conqPlanLock)
                 plan = conqResultSig == conqPlanSig ? conqPlanResult : null;
