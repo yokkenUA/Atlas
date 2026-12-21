@@ -4,10 +4,10 @@
     <OutputType>Library</OutputType>
     <!-- The client build this release targets is 1.0. A lettered build like "0.5.5f" is not a legal NuGet/semver
          string (NuGet.targets rejects it outright), so the assembly version stays numeric and the
-         literal build name rides in InformationalVersion — that is what the DLL shows as its
+         literal build name rides in InformationalVersion вЂ” that is what the DLL shows as its
          product version. -->
-    <Version>1.0.7</Version>
-    <InformationalVersion>1.0.7</InformationalVersion>
+    <Version>1.0.8</Version>
+    <InformationalVersion>1.0.8</InformationalVersion>
     <PluginRepository>https://github.com/yokkenUA/Atlas</PluginRepository>
     <PluginGameHelperMin>3.0.9</PluginGameHelperMin>
     <PluginConflicts>Atlas2</PluginConflicts>
@@ -67,12 +67,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>icons\%(Filename)%(Extension)</Link>
     </None>
-    <None Update="fonts\DejaVuSans.ttf">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Update="fonts\unifont.ttf">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <!-- UI localization dictionaries (<lang-code>.json), read via GameHelper's PluginLocalization. -->
     <None Include="Localization\*.json" CopyToOutputDirectory="PreserveNewest" Link="Localization\%(Filename)%(Extension)" />
   </ItemGroup>
@@ -81,7 +75,6 @@
     <Copy SourceFiles="$(OutDir)$(TargetName)$(TargetExt);$(OutDir)$(TargetName).pdb;" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(OutDir)json\biome.json;$(OutDir)json\content.json;$(OutDir)json\mapcontent.json;$(OutDir)json\maps.json;$(OutDir)json\mapratings.json;$(OutDir)json\ritualmods.json;$(OutDir)json\expeditionmods.json;$(OutDir)json\conquerors.json" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\json" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(OutDir)plugin.json" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(OutDir)fonts\DejaVuSans.ttf;$(OutDir)fonts\unifont.ttf" DestinationFolder="..\..\GameHelper\$(OutDir)Plugins\$(ProjectName)\fonts" SkipUnchangedFiles="true" />
     <ItemGroup>
       <DeployIcons Include="$(OutDir)icons\*.png" />
     </ItemGroup>

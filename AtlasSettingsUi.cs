@@ -741,17 +741,6 @@
             ImGui.SeparatorText(this.L("atlas.map_name_language", "Map name language"));
             DrawLanguageCombo();
             Hint("atlas.language_short", "Auto follows GameHelper's language; pick one to match your game client.");
-            if (ImGui.Checkbox(this.L("atlas.universal_font", "Universal font (render map names in any language)"), ref Settings.UniversalFont))
-            {
-                if (Settings.UniversalFont)
-                    UniversalFont.Apply(DllDirectory);
-                else
-                    UniversalFont.Restore();
-            }
-            ImGuiHelper.ToolTip(this.L("atlas.universal_font_hint", "Loads the plugin's bundled DejaVuSans + GNU Unifont into the overlay so " +
-                "any-language map names render without configuring a font in GameHelper. Affects the whole overlay; " +
-                "turning it off restores GameHelper's configured font."));
-            Hint("atlas.universal_font_short", "Bundled font so names in any language render. Affects the whole overlay.");
 
             ImGui.Spacing();
             ImGui.SeparatorText(this.L("atlas.size_position", "Size and position"));

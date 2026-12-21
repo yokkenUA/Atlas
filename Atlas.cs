@@ -307,7 +307,6 @@ namespace Atlas
 
         public override void OnDisable()
         {
-            UniversalFont.Restore();
             CloseAndResetHandle();
         }
 
@@ -328,9 +327,6 @@ namespace Atlas
             LoadMaps();
             LoadMapRatings();
             EnsureBuiltInContentGroups();
-
-            if (Settings.UniversalFont)
-                UniversalFont.Apply(DllDirectory);
         }
 
         public override void SaveSettings()
