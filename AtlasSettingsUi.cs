@@ -736,6 +736,29 @@
             ImGui.Spacing();
             ImGui.SeparatorText(this.L("atlas.label_style", "Label style"));
             ImGui.Checkbox(this.L("atlas.compact_labels", "Compact labels (hops, icons and rating inside the label)"), ref Settings.CompactLabels);
+            ImGui.Checkbox(this.L("atlas.zone_summary", "Zone summaries when zoomed out"), ref Settings.ZoneSummary);
+            Hint("atlas.zone_summary_hint",
+                "At the farthest zoom each patch of same-biome ordinary maps is drawn as one label: maps left to run " +
+                "(green = one is runnable now) and the content of its maps with counts. Zoom in to see every map. " +
+                "Unique maps, towers, citadels, route and search targets keep their own label.");
+            ImGui.BeginDisabled(!Settings.ZoneSummary);
+            ImGui.SetNextItemWidth(220);
+            ImGui.SliderInt(this.L("atlas.zone_summary_steps", "Also when this many notches closer"),
+                ref Settings.ZoneSummaryZoomSteps, 0, 7);
+            ImGui.SetNextItemWidth(220);
+            ImGui.SliderInt(this.L("atlas.zone_summary_min", "Smallest patch to merge (maps)"),
+                ref Settings.ZoneSummaryMinMaps, 2, 10);
+            {
+                var atlasUi = this.GetAtlasPanelUi();
+                float zoom = atlasUi.UiElementBase.LocalScaleMultiplier;
+                int notch = AtlasZoomNotch(zoom);
+                if (notch >= 0)
+                    ImGui.TextDisabled(this.LF("atlas.zone_summary_zoom_now",
+                        "Atlas zoom now: {0} notches from the farthest ({1})", notch, zoom.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
+                else
+                    ImGui.TextDisabled(this.L("atlas.zone_summary_zoom_none", "Atlas zoom now: open the Atlas to see it."));
+            }
+            ImGui.EndDisabled();
 
             ImGui.Spacing();
             ImGui.SeparatorText(this.L("atlas.map_name_language", "Map name language"));

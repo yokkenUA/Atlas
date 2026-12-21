@@ -15,13 +15,20 @@ namespace Atlas
     // popup): the offered troop is ConquerorsAtlasRecruits[ byte node+0x367 ] (row stride 0x41,
     // row -> ConquerorsTroopTypes + gold cost), the unit count is the node's own mod-vector stat
     // 0x716C map_num_recruits_remaining. The count only exists while the outpost is open for hire
-    // (AccessibleNow); locked outposts still carry the troop row, so the troop is known atlas-wide.
+    // (AccessibleNow); locked outposts still carry the troop row, so the troop is known atlas-wide
+    // (live 2026-12-21: fogged outposts read real, varied rows).
+    //
+    // Factions table: one row per troop (all tiers), expandable into tiers (Regular / Veteran / Elite)
+    // and then into the single outposts. Ticking a troop or a tier marks its not-yet-done outposts on
+    // the atlas: a ring on each, and each one becomes a route target like a content-route match
+    // (route, hop pill, off-screen pointer — drawn by the main node pass in Atlas.cs).
     public sealed partial class Atlas
     {
         private const int RecruitRowByteOffset = 0x367;
         private const uint StatRecruitsRemaining = 0x716C;
         private static readonly long RecruitRefreshTicks = Stopwatch.Frequency / 2;
-
+        private static readonly Vector4 RecruitWantedColor = new(1f, 0.82f, 0.15f, 1f);
+        private static readonly Vector4 RecruitPickedColor = new(1f, 0.55f, 0.1f, 1f);
         private sealed class ConqRecruitRow
         {
             public int Row;
@@ -43,13 +50,75 @@ namespace Atlas
             public string Replaces;        // army/reserve stack it would replace
         }
 
+        // One tier (one ConquerorsTroopTypes row) of a troop in the table, with its outposts.
+        private sealed class RecruitTier
+        {
+            public ConqTroop Troop;   // null = outposts whose row is unknown to conquerors.json
+            public readonly List<RecruitOutpost> Outposts = new();
+            public RecruitAgg Agg;
+        }
+
+        // One troop (all tiers sharing a name) in the table.
+        private sealed class RecruitGroup
+        {
+            public string Name;
+            public readonly List<RecruitTier> Tiers = new();
+            public readonly List<RecruitOutpost> Outposts = new();
+            public RecruitAgg Agg;
+        }
+
+        // Column values of a group/tier row, folded over its outposts.
+        private sealed class RecruitAgg
+        {
+            public int Count, Open, Locked;
+            public long Units = -1, BestTotal = -1, MinGold = -1;
+            public int PowerMin = int.MaxValue, PowerMax;
+            public double Gain = -1;
+            public string Replaces;
+
+            public static RecruitAgg Of(List<RecruitOutpost> outposts, IEnumerable<ConqTroop> troops)
+            {
+                var a = new RecruitAgg();
+                foreach (var t in troops)
+                    if (t != null)
+                    {
+                        a.PowerMin = Math.Min(a.PowerMin, t.Power);
+                        a.PowerMax = Math.Max(a.PowerMax, t.Power);
+                    }
+                foreach (var o in outposts)
+                {
+                    a.Count++;
+                    if (o.State == AtlasNodeState.AccessibleNow)
+                        a.Open++;
+                    else if (o.State != AtlasNodeState.CompletedBase)
+                        a.Locked++;
+                    if (o.Units > 0)
+                        a.Units = Math.Max(a.Units, 0) + o.Units;
+                    a.BestTotal = Math.Max(a.BestTotal, o.TotalPower);
+                    if (o.TotalGold >= 0)
+                        a.MinGold = a.MinGold < 0 ? o.TotalGold : Math.Min(a.MinGold, o.TotalGold);
+                    if (o.TeamGain > a.Gain)
+                    {
+                        a.Gain = o.TeamGain;
+                        a.Replaces = o.Replaces;
+                    }
+                }
+                return a;
+            }
+        }
+
         private Dictionary<int, ConqRecruitRow> conqRecruitByRow;
         private readonly List<RecruitOutpost> recruitOutposts = new();
         private readonly Dictionary<IntPtr, string> recruitLabels = new();
+        // Not-yet-done outposts whose troop is ticked: never culled by the hide filters (Atlas.cs).
+        private readonly HashSet<IntPtr> recruitWantedNodes = new();
+        // Every tier ConquerorsAtlasRecruits can offer, by troop name / by Id (built once).
+        private Dictionary<string, List<ConqTroop>> recruitTiersByName;
+        private Dictionary<string, ConqTroop> recruitTroopById;
         private long recruitNextRefresh;
         private int recruitStamp = -1;
-        private StdTuple2D<int>? recruitSelected;   // grid of the outpost whose route is drawn
-        private int recruitSortCol = 3;
+        private StdTuple2D<int>? recruitSelected;   // grid of the single outpost picked in the table
+        private int recruitSortCol = 4;
         private bool recruitSortAsc;
         // Diagnostics of the last RefreshRecruitOutposts run.
         private long recruitDiagTicks;
@@ -79,6 +148,49 @@ namespace Atlas
             };
         }
 
+        private string RecruitTierName(ConqTroop t) => t?.Veterancy switch
+        {
+            null => "?",
+            1 => this.L("atlas.recruit_veteran", "Veteran"),
+            2 => this.L("atlas.recruit_elite", "Elite"),
+            _ => this.L("atlas.recruit_regular", "Regular"),
+        };
+
+        private bool IsRecruitWanted(ConqTroop t) =>
+            t != null && Settings.RecruitWanted is { Count: > 0 } w && w.Contains(t.Id);
+
+        private void SetRecruitWanted(ConqTroop t, bool on)
+        {
+            if (t == null)
+                return;
+            Settings.RecruitWanted ??= new List<string>();
+            Settings.RecruitWanted.RemoveAll(id => string.Equals(id, t.Id, StringComparison.Ordinal));
+            if (on)
+                Settings.RecruitWanted.Add(t.Id);
+            recruitNextRefresh = 0;   // re-mark the atlas now, not on the next half-second tick
+        }
+
+        private void EnsureRecruitTiers()
+        {
+            if (recruitTiersByName != null || conqRecruitByRow == null || conqByRow == null)
+                return;
+            var byName = new Dictionary<string, List<ConqTroop>>(StringComparer.Ordinal);
+            var byId = new Dictionary<string, ConqTroop>(StringComparer.Ordinal);
+            foreach (var rec in conqRecruitByRow.Values)
+            {
+                if (!conqByRow.TryGetValue(rec.Troop, out var t) || t?.Name == null || byId.ContainsKey(t.Id))
+                    continue;
+                byId[t.Id] = t;
+                if (!byName.TryGetValue(t.Name, out var list))
+                    byName[t.Name] = list = new List<ConqTroop>();
+                list.Add(t);
+            }
+            foreach (var list in byName.Values)
+                list.Sort((x, y) => x.Veterancy.CompareTo(y.Veterancy));
+            recruitTiersByName = byName;
+            recruitTroopById = byId;
+        }
+
         // Rebuilt from nodeCache twice a second (one byte read per outpost) and after a cache refresh;
         // runs from the atlas draw pass, so the Factions table shows the last atlas seen.
         private void RefreshRecruitOutposts()
@@ -90,6 +202,7 @@ namespace Atlas
             recruitStamp = nodeCacheStamp;
             recruitOutposts.Clear();
             recruitLabels.Clear();
+            recruitWantedNodes.Clear();
             recruitDiagTicks = now;
             recruitDiagNodes = nodeCache.Count;
             recruitDiagConqNodes = recruitDiagUnitsKnown = recruitDiagTroopOk = 0;
@@ -101,6 +214,7 @@ namespace Atlas
                 return;
             }
             recruitDiagSkip = null;
+            EnsureRecruitTiers();
 
             var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
             foreach (var nd in nodeCache)
@@ -146,6 +260,8 @@ namespace Atlas
                     recruitLabels[nd.Address] = units > 0
                         ? RecruitTroopName(troop) + " ×" + units.ToString("#,0", nfi)
                         : RecruitTroopName(troop);
+                if (o.State != AtlasNodeState.CompletedBase && IsRecruitWanted(troop))
+                    recruitWantedNodes.Add(nd.Address);
             }
         }
 
@@ -156,6 +272,9 @@ namespace Atlas
             _ => a.L("atlas.recruit_state_locked", "locked"),
         };
 
+        private static int RecruitStateRank(AtlasNodeState s) =>
+            s == AtlasNodeState.AccessibleNow ? 0 : s == AtlasNodeState.CompletedBase ? 2 : 1;
+
         private int RecruitCompare(RecruitOutpost x, RecruitOutpost y)
         {
             // Offers that improve the recommended army always lead, best gain first.
@@ -165,27 +284,113 @@ namespace Atlas
                 return y.TeamGain.CompareTo(x.TeamGain);
             int c = recruitSortCol switch
             {
-                0 => string.Compare(x.Troop?.Name, y.Troop?.Name, StringComparison.OrdinalIgnoreCase),
-                1 => x.Units.CompareTo(y.Units),
-                2 => (x.Troop?.Power ?? 0).CompareTo(y.Troop?.Power ?? 0),
-                3 => x.TotalPower.CompareTo(y.TotalPower),
-                4 => x.TotalGold.CompareTo(y.TotalGold),
-                5 => ((int)x.State == 1 ? 0 : (int)x.State == 0 ? 1 : 2).CompareTo((int)y.State == 1 ? 0 : (int)y.State == 0 ? 1 : 2),
+                2 => x.Units.CompareTo(y.Units),
+                3 or 4 => x.TotalPower.CompareTo(y.TotalPower),
+                5 => x.TotalGold.CompareTo(y.TotalGold),
+                6 => RecruitStateRank(y.State).CompareTo(RecruitStateRank(x.State)),
                 _ => 0,
             };
             if (!recruitSortAsc)
                 c = -c;
-            if (c == 0)   // stable-ish tie-break: best troop first, then grid
+            if (c == 0)   // stable-ish tie-break: open first, best stack, then grid
             {
-                c = (y.Troop?.Power ?? 0).CompareTo(x.Troop?.Power ?? 0);
+                c = RecruitStateRank(x.State).CompareTo(RecruitStateRank(y.State));
+                if (c == 0)
+                    c = y.TotalPower.CompareTo(x.TotalPower);
                 if (c == 0)
                     c = x.Grid.X != y.Grid.X ? x.Grid.X.CompareTo(y.Grid.X) : x.Grid.Y.CompareTo(y.Grid.Y);
             }
             return c;
         }
 
-        // Factions tab: every outpost on the atlas, sortable by troop / units / power per unit / total
-        // power / gold / status. Clicking a row routes to that outpost on the atlas (click again = off).
+        private int RecruitGroupCompare(RecruitGroup x, RecruitGroup y)
+        {
+            var a = x.Agg;
+            var b = y.Agg;
+            if ((a.Gain > 0) != (b.Gain > 0))
+                return a.Gain > 0 ? -1 : 1;
+            if (a.Gain > 0 && a.Gain != b.Gain)
+                return b.Gain.CompareTo(a.Gain);
+            int c = recruitSortCol switch
+            {
+                0 => string.Compare(x.Name, y.Name, StringComparison.OrdinalIgnoreCase),
+                1 => a.Count.CompareTo(b.Count),
+                2 => a.Units.CompareTo(b.Units),
+                3 => a.PowerMax.CompareTo(b.PowerMax),
+                4 => a.BestTotal.CompareTo(b.BestTotal),
+                5 => a.MinGold.CompareTo(b.MinGold),
+                6 => a.Open.CompareTo(b.Open),
+                _ => 0,
+            };
+            if (!recruitSortAsc)
+                c = -c;
+            if (c == 0)   // tie-break: troops on the atlas first, then strongest, then name
+            {
+                c = (b.Count > 0).CompareTo(a.Count > 0);
+                if (c == 0)
+                    c = b.PowerMax.CompareTo(a.PowerMax);
+                if (c == 0)
+                    c = string.Compare(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
+            }
+            return c;
+        }
+
+        // Outposts grouped by troop name, then by tier. A troop is listed when one of its outposts is on
+        // the atlas (or open, with "open only") or one of its tiers is ticked; a listed troop shows every
+        // tier the atlas can offer, so a tier that is not on the atlas yet can be ticked in advance.
+        private List<RecruitGroup> BuildRecruitGroups()
+        {
+            var byName = new Dictionary<string, RecruitGroup>(StringComparer.Ordinal);
+            RecruitGroup GroupFor(ConqTroop t)
+            {
+                string key = t?.Name ?? "?";
+                if (!byName.TryGetValue(key, out var g))
+                    byName[key] = g = new RecruitGroup { Name = key };
+                return g;
+            }
+            static RecruitTier TierFor(RecruitGroup g, ConqTroop t)
+            {
+                foreach (var tr in g.Tiers)
+                    if (ReferenceEquals(tr.Troop, t))
+                        return tr;
+                var n = new RecruitTier { Troop = t };
+                g.Tiers.Add(n);
+                return n;
+            }
+
+            foreach (var o in recruitOutposts)
+            {
+                if (Settings.RecruitOpenOnly && o.State != AtlasNodeState.AccessibleNow)
+                    continue;
+                var g = GroupFor(o.Troop);
+                TierFor(g, o.Troop).Outposts.Add(o);
+                g.Outposts.Add(o);
+            }
+            if (recruitTroopById != null && Settings.RecruitWanted != null)
+                foreach (var id in Settings.RecruitWanted)
+                    if (recruitTroopById.TryGetValue(id, out var t))
+                        TierFor(GroupFor(t), t);
+            var groups = new List<RecruitGroup>(byName.Values);
+            foreach (var g in groups)
+            {
+                if (recruitTiersByName != null && recruitTiersByName.TryGetValue(g.Name, out var all))
+                    foreach (var t in all)
+                        TierFor(g, t);
+                g.Tiers.Sort((x, y) => (x.Troop?.Veterancy ?? 99).CompareTo(y.Troop?.Veterancy ?? 99));
+                foreach (var tr in g.Tiers)
+                {
+                    tr.Outposts.Sort(RecruitCompare);
+                    tr.Agg = RecruitAgg.Of(tr.Outposts, new[] { tr.Troop });
+                }
+                g.Outposts.Sort(RecruitCompare);
+                g.Agg = RecruitAgg.Of(g.Outposts, g.Tiers.ConvertAll(tr => tr.Troop));
+            }
+            groups.Sort(RecruitGroupCompare);
+            return groups;
+        }
+
+        // Factions tab: troops on the atlas, expandable into tiers and outposts. Ticks mark outposts on
+        // the atlas; clicking a single outpost routes to it (click again = off).
         private void DrawRecruitTable()
         {
             ImGui.Separator();
@@ -193,7 +398,7 @@ namespace Atlas
             ImGui.Checkbox(this.L("atlas.recruit_labels", "Label recruitment outposts with their troop"), ref Settings.RecruitMapLabels);
             ImGui.SameLine();
             ImGui.Checkbox(this.L("atlas.recruit_open_only", "Open for hire only"), ref Settings.RecruitOpenOnly);
-            Hint("atlas.recruit_hint", "Each Recruitment Outpost on the atlas hires out one troop type. Units and total power are known once the outpost is open for hire. Click a row to route to it.");
+            Hint("atlas.recruit_hint", "Tick a troop (or expand it and tick one tier) to mark its outposts on the atlas: a ring and a route to each, with the hop count and a pointer when off-screen. Expand a tier to see its outposts; click one to route to it. Units and total power are known once an outpost is open for hire.");
 
             int openCount = 0;
             foreach (var o in recruitOutposts)
@@ -201,14 +406,23 @@ namespace Atlas
                     openCount++;
             ImGui.TextDisabled(this.L("atlas.recruit_count", "Outposts:") + " " + recruitOutposts.Count.ToString(CultureInfo.InvariantCulture)
                 + " · " + this.L("atlas.recruit_state_open", "open") + " " + openCount.ToString(CultureInfo.InvariantCulture));
-            if (recruitSelected is { } selG)
+            if (Settings.RecruitWanted is { Count: > 0 })
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton(this.L("atlas.recruit_clear_wanted", "Untick all")))
+                {
+                    Settings.RecruitWanted.Clear();
+                    recruitNextRefresh = 0;
+                }
+            }
+            if (recruitSelected.HasValue)
             {
                 ImGui.SameLine();
                 if (ImGui.SmallButton(this.L("atlas.recruit_clear_route", "Clear route")))
                     recruitSelected = null;
             }
 
-            if (recruitOutposts.Count == 0)
+            if (recruitOutposts.Count == 0 && Settings.RecruitWanted is not { Count: > 0 })
             {
                 ImGui.TextDisabled(this.L("atlas.recruit_none", "No recruitment outposts found (open the atlas)."));
                 return;
@@ -217,22 +431,29 @@ namespace Atlas
             float fs = ImGui.GetFontSize();
             var tflags = ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV
                 | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp;
-            if (!ImGui.BeginTable("##recruits", 6, tflags, new Vector2(0f, fs * 20f)))
+            // New id whenever the column layout changes: ImGui restores saved widths/order by table id.
+            if (!ImGui.BeginTable("##recruits_v2", 7, tflags, new Vector2(0f, fs * 20f)))
                 return;
             ImGui.TableSetupScrollFreeze(0, 1);
-            ImGui.TableSetupColumn(this.L("atlas.recruit_col_troop", "Troop"), ImGuiTableColumnFlags.WidthStretch, 3f);
+            // "On atlas" leads, so a rare tier (2 Veterans among 10 Regulars) is the first thing seen.
+            string countHeader = this.L("atlas.recruit_col_count", "On atlas");
+            ImGui.TableSetupColumn(countHeader, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending,
+                ImGui.CalcTextSize(countHeader).X + fs * 1.2f);
+            ImGui.TableSetupColumn(this.L("atlas.recruit_col_troop", "Troop"), ImGuiTableColumnFlags.WidthStretch, 3.2f);
             ImGui.TableSetupColumn(this.L("atlas.recruit_col_units", "Units"), ImGuiTableColumnFlags.PreferSortDescending, 1f);
-            ImGui.TableSetupColumn(this.L("atlas.recruit_col_power", "Power"), ImGuiTableColumnFlags.PreferSortDescending, 1f);
+            ImGui.TableSetupColumn(this.L("atlas.recruit_col_power", "Power"), ImGuiTableColumnFlags.PreferSortDescending, 0.9f);
             ImGui.TableSetupColumn(this.L("atlas.recruit_col_total", "Total power"),
                 ImGuiTableColumnFlags.DefaultSort | ImGuiTableColumnFlags.PreferSortDescending, 1.2f);
-            ImGui.TableSetupColumn(this.L("atlas.recruit_col_gold", "Gold"), ImGuiTableColumnFlags.None, 1.2f);
-            ImGui.TableSetupColumn(this.L("atlas.recruit_col_status", "Status"), ImGuiTableColumnFlags.None, 1f);
+            ImGui.TableSetupColumn(this.L("atlas.recruit_col_gold", "Gold"), ImGuiTableColumnFlags.None, 1.1f);
+            ImGui.TableSetupColumn(this.L("atlas.recruit_col_status", "Status"), ImGuiTableColumnFlags.PreferSortDescending, 1f);
             ImGui.TableHeadersRow();
 
             var specs = ImGui.TableGetSortSpecs();
             if (specs.SpecsCount > 0)
             {
-                recruitSortCol = specs.Specs.ColumnIndex;
+                // Internal sort keys keep 0 = troop, 1 = on atlas; the two columns are shown swapped.
+                int ci = specs.Specs.ColumnIndex;
+                recruitSortCol = ci == 0 ? 1 : ci == 1 ? 0 : ci;
                 recruitSortAsc = specs.Specs.SortDirection == ImGuiSortDirection.Ascending;
                 specs.SpecsDirty = false;
             }
@@ -242,59 +463,203 @@ namespace Atlas
                 o.TeamGain = g?.GainPct ?? -1;
                 o.Replaces = g?.Replaces;
             }
-            recruitOutposts.Sort(RecruitCompare);
-            var teamCol = new Vector4(0.45f, 0.80f, 1f, 1f);
 
             var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
-            var dim = new Vector4(0.6f, 0.6f, 0.62f, 1f);
-            var openCol = new Vector4(0.55f, 0.85f, 0.45f, 1f);
-            foreach (var o in recruitOutposts)
-            {
-                if (Settings.RecruitOpenOnly && o.State != AtlasNodeState.AccessibleNow)
-                    continue;
-                bool sel = recruitSelected is { } s && s.Equals(o.Grid);
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                ImGui.PushID(o.Grid.X * 100003 + o.Grid.Y);
-                bool fits = o.TeamGain > 0;
-                if (fits)
-                    ImGui.PushStyleColor(ImGuiCol.Text, teamCol);
-                string label = fits
-                    ? RecruitTroopName(o.Troop) + string.Format(CultureInfo.InvariantCulture, "  +{0:0.#}%", o.TeamGain)
-                    : RecruitTroopName(o.Troop);
-                if (ImGui.Selectable(label, sel, ImGuiSelectableFlags.SpanAllColumns))
-                    recruitSelected = sel ? null : o.Grid;
-                if (fits)
-                    ImGui.PopStyleColor();
-                if (ImGui.IsItemHovered())
-                {
-                    string tip = string.Format(CultureInfo.InvariantCulture, "{0} ({1}, {2})",
-                        this.L("atlas.recruit_grid", "Grid"), o.Grid.X, o.Grid.Y);
-                    if (fits)
-                        tip += "\n" + string.Format(CultureInfo.InvariantCulture, this.L("atlas.recruit_team_gain",
-                            "Recommended army: team strength +{0:0.#}%"), o.TeamGain)
-                            + (o.Replaces != null ? "\n" + this.L("atlas.recruit_team_replaces", "replaces") + ": " + o.Replaces : string.Empty);
-                    ImGui.SetTooltip(tip);
-                }
-                ImGui.PopID();
-                ImGui.TableNextColumn();
-                if (o.Units >= 0) ImGui.TextUnformatted(o.Units.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
-                ImGui.TableNextColumn();
-                ImGui.TextUnformatted(o.Troop != null ? o.Troop.Power.ToString(CultureInfo.InvariantCulture) : "?");
-                ImGui.TableNextColumn();
-                if (o.TotalPower >= 0) ImGui.TextUnformatted(o.TotalPower.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
-                ImGui.TableNextColumn();
-                if (o.TotalGold >= 0) ImGui.TextUnformatted(o.TotalGold.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
-                if (o.Cost > 0 && ImGui.IsItemHovered())
-                    ImGui.SetTooltip(o.Cost.ToString(CultureInfo.InvariantCulture) + " " + this.L("atlas.recruit_gold_per_unit", "gold per unit"));
-                ImGui.TableNextColumn();
-                ImGui.TextColored(o.State == AtlasNodeState.AccessibleNow ? openCol : dim, RecruitStateText(this, o.State));
-            }
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(2f, 0f));
+            foreach (var g in BuildRecruitGroups())
+                DrawRecruitGroupRow(g, nfi);
+            ImGui.PopStyleVar();
             ImGui.EndTable();
         }
 
-        // Route to the outpost picked in the table (same chevron route as search/hideout routes) plus
-        // a ring on it; when the outpost is off-screen a ray from the player points at it.
+        private void DrawRecruitGroupRow(RecruitGroup g, NumberFormatInfo nfi)
+        {
+            // A troop with a single tier skips the tier level: its outposts sit right under it.
+            bool single = g.Tiers.Count == 1;
+            bool hasChildren = single ? g.Outposts.Count > 0 : g.Tiers.Count > 0;
+            ImGui.TableNextRow();
+            DrawRecruitCountCell(g.Agg);
+            ImGui.TableNextColumn();
+            ImGui.PushID("g:" + g.Name);
+            DrawRecruitWantedBox(g.Tiers);
+            ImGui.SameLine();
+            bool open = DrawRecruitTreeLabel(g.Name, g.Agg, hasChildren);
+            DrawRecruitAggCells(g.Agg, nfi);
+            if (open)
+            {
+                if (single)
+                    foreach (var o in g.Outposts)
+                        DrawRecruitOutpostRow(o, nfi);
+                else
+                    foreach (var tr in g.Tiers)
+                        DrawRecruitTierRow(tr, nfi);
+                ImGui.TreePop();
+            }
+            ImGui.PopID();
+        }
+
+        private void DrawRecruitTierRow(RecruitTier tr, NumberFormatInfo nfi)
+        {
+            ImGui.TableNextRow();
+            DrawRecruitCountCell(tr.Agg);
+            ImGui.TableNextColumn();
+            ImGui.PushID("t:" + (tr.Troop?.Id ?? "?"));
+            DrawRecruitWantedBox(new List<RecruitTier> { tr });
+            ImGui.SameLine();
+            bool open = DrawRecruitTreeLabel(RecruitTierName(tr.Troop), tr.Agg, tr.Outposts.Count > 0);
+            DrawRecruitAggCells(tr.Agg, nfi);
+            if (open)
+            {
+                foreach (var o in tr.Outposts)
+                    DrawRecruitOutpostRow(o, nfi);
+                ImGui.TreePop();
+            }
+            ImGui.PopID();
+        }
+
+        // Tick box for a troop (all its tiers) or one tier; partly ticked troop = mixed box.
+        private void DrawRecruitWantedBox(List<RecruitTier> tiers)
+        {
+            int n = 0, on = 0;
+            foreach (var tr in tiers)
+                if (tr.Troop != null)
+                {
+                    n++;
+                    if (IsRecruitWanted(tr.Troop))
+                        on++;
+                }
+            bool v = n > 0 && on == n;
+            bool mixed = on > 0 && on < n;
+            ImGui.BeginDisabled(n == 0);
+            bool changed = ImGui.Checkbox("##w", ref v);
+            if (mixed)
+            {
+                // "Partly ticked": a filled square inside the empty box, as ImGui draws MixedValue.
+                var min = ImGui.GetItemRectMin();
+                float sz = ImGui.GetFrameHeight();
+                float pad = MathF.Max(1f, MathF.Floor(sz / 3.6f));
+                ImGui.GetWindowDrawList().AddRectFilled(min + new Vector2(pad, pad), min + new Vector2(sz - pad, sz - pad),
+                    ImGui.GetColorU32(ImGuiCol.CheckMark), ImGui.GetStyle().FrameRounding);
+            }
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(this.L("atlas.recruit_wanted_tip", "Mark on the atlas"));
+            if (changed)
+                foreach (var tr in tiers)
+                    SetRecruitWanted(tr.Troop, v);
+        }
+
+        // Tree label of a group/tier row; blue with the gain when an open outpost improves the army.
+        private bool DrawRecruitTreeLabel(string name, RecruitAgg agg, bool hasChildren)
+        {
+            bool fits = agg.Gain > 0;
+            string label = fits ? name + string.Format(CultureInfo.InvariantCulture, "  +{0:0.#}%", agg.Gain) : name;
+            var flags = ImGuiTreeNodeFlags.SpanAvailWidth;
+            if (!hasChildren)
+                flags |= ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.NoTreePushOnOpen;
+            if (fits)
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.80f, 1f, 1f));
+            else if (agg.Count == 0)
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.6f, 0.6f, 0.62f, 1f));
+            // "###n": the visible label changes with the gain, the tree id must not (or it collapses).
+            bool open = ImGui.TreeNodeEx(label + "###n", flags);
+            if (fits || agg.Count == 0)
+                ImGui.PopStyleColor();
+            if (fits && ImGui.IsItemHovered())
+                ImGui.SetTooltip(string.Format(CultureInfo.InvariantCulture, this.L("atlas.recruit_team_gain",
+                        "Recommended army: team strength +{0:0.#}%"), agg.Gain)
+                    + (agg.Replaces != null ? "\n" + this.L("atlas.recruit_team_replaces", "replaces") + ": " + agg.Replaces : string.Empty));
+            return open && hasChildren;
+        }
+
+        // First column: outposts of this troop / tier on the atlas right now.
+        private static void DrawRecruitCountCell(RecruitAgg a)
+        {
+            ImGui.TableNextColumn();
+            if (a.Count > 0)
+                ImGui.TextUnformatted(a.Count.ToString(CultureInfo.InvariantCulture));
+            else
+                ImGui.TextColored(new Vector4(0.6f, 0.6f, 0.62f, 1f), "0");
+        }
+
+        private void DrawRecruitAggCells(RecruitAgg a, NumberFormatInfo nfi)
+        {
+            var dim = new Vector4(0.6f, 0.6f, 0.62f, 1f);
+            ImGui.TableNextColumn();
+            if (a.Units >= 0) ImGui.TextUnformatted(a.Units.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
+            ImGui.TableNextColumn();
+            if (a.PowerMax <= 0) ImGui.TextColored(dim, "?");
+            else ImGui.TextUnformatted(a.PowerMin == a.PowerMax
+                ? a.PowerMax.ToString(CultureInfo.InvariantCulture)
+                : a.PowerMin.ToString(CultureInfo.InvariantCulture) + "–" + a.PowerMax.ToString(CultureInfo.InvariantCulture));
+            ImGui.TableNextColumn();
+            if (a.BestTotal >= 0) ImGui.TextUnformatted(a.BestTotal.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
+            ImGui.TableNextColumn();
+            if (a.MinGold >= 0) ImGui.TextUnformatted(a.MinGold.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
+            ImGui.TableNextColumn();
+            if (a.Open > 0)
+                ImGui.TextColored(new Vector4(0.55f, 0.85f, 0.45f, 1f),
+                    this.L("atlas.recruit_state_open", "open") + " " + a.Open.ToString(CultureInfo.InvariantCulture));
+            else if (a.Locked > 0)
+                ImGui.TextColored(dim, this.L("atlas.recruit_state_locked", "locked"));
+            else if (a.Count > 0)
+                ImGui.TextColored(dim, this.L("atlas.recruit_state_done", "done"));
+            else
+                ImGui.TextColored(dim, "—");
+        }
+
+        // One outpost under its tier: click = route to it (click again = off).
+        private void DrawRecruitOutpostRow(RecruitOutpost o, NumberFormatInfo nfi)
+        {
+            var dim = new Vector4(0.6f, 0.6f, 0.62f, 1f);
+            bool sel = recruitSelected is { } s && s.Equals(o.Grid);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();   // "On atlas" — n/a for a single outpost
+            ImGui.TableNextColumn();
+            ImGui.PushID(o.Grid.X * 100003 + o.Grid.Y);
+            bool fits = o.TeamGain > 0;
+            string label = string.Format(CultureInfo.InvariantCulture, "{0} ({1}, {2})",
+                this.L("atlas.recruit_grid", "Grid"), o.Grid.X, o.Grid.Y);
+            if (fits)
+            {
+                label += string.Format(CultureInfo.InvariantCulture, "  +{0:0.#}%", o.TeamGain);
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.80f, 1f, 1f));
+            }
+            ImGui.Indent(ImGui.GetFrameHeight());
+            if (ImGui.Selectable(label, sel, ImGuiSelectableFlags.SpanAllColumns))
+                recruitSelected = sel ? null : o.Grid;
+            ImGui.Unindent(ImGui.GetFrameHeight());
+            if (fits)
+                ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered())
+            {
+                string tip = RecruitTroopName(o.Troop);
+                if (fits)
+                    tip += "\n" + string.Format(CultureInfo.InvariantCulture, this.L("atlas.recruit_team_gain",
+                        "Recommended army: team strength +{0:0.#}%"), o.TeamGain)
+                        + (o.Replaces != null ? "\n" + this.L("atlas.recruit_team_replaces", "replaces") + ": " + o.Replaces : string.Empty);
+                ImGui.SetTooltip(tip);
+            }
+            ImGui.PopID();
+            ImGui.TableNextColumn();
+            if (o.Units >= 0) ImGui.TextUnformatted(o.Units.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(o.Troop != null ? o.Troop.Power.ToString(CultureInfo.InvariantCulture) : "?");
+            ImGui.TableNextColumn();
+            if (o.TotalPower >= 0) ImGui.TextUnformatted(o.TotalPower.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
+            ImGui.TableNextColumn();
+            if (o.TotalGold >= 0) ImGui.TextUnformatted(o.TotalGold.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
+            if (o.Cost > 0 && ImGui.IsItemHovered())
+                ImGui.SetTooltip(o.Cost.ToString(CultureInfo.InvariantCulture) + " " + this.L("atlas.recruit_gold_per_unit", "gold per unit"));
+            ImGui.TableNextColumn();
+            ImGui.TextColored(o.State == AtlasNodeState.AccessibleNow ? new Vector4(0.55f, 0.85f, 0.45f, 1f) : dim,
+                RecruitStateText(this, o.State));
+        }
+
+        // Atlas overlay for the recruitment table:
+        //  - ticked troops: a ring on every not-yet-done outpost of a ticked tier (routes come from
+        //    the main node pass);
+        //  - the single outpost clicked in the table: route + double ring + ray, as before.
         private void DrawRecruitRoute(
             List<(List<StdTuple2D<int>> path, uint color, float thickness)> pendingRoutes,
             bool routeReady,
@@ -304,6 +669,22 @@ namespace Atlas
             Vector2 playerLocation,
             float uiScale)
         {
+            float th = MathF.Max(1.5f, uiScale * Settings.PathLineThickness * 2f);
+            float rayTh = MathF.Max(2f, 2.5f * uiScale);
+            var disp = ImGui.GetIO().DisplaySize;
+            bool canRoute = routeReady && cameFrom != null && sources != null;
+
+            // Ticked troops: a ring on each of their outposts. Their routes, hop pills and off-screen
+            // pointers come from the main node pass (Atlas.cs, targetRecruit), like content targets.
+            if (recruitWantedNodes.Count > 0)
+            {
+                var col = ImGuiHelper.Color(RecruitWantedColor);
+                drawList.ChannelsSetCurrent(ChannelLines);
+                foreach (var o in recruitOutposts)
+                    if (recruitWantedNodes.Contains(o.Address))
+                        drawList.AddCircle(NodeCenterAt(o.Address), 16f * uiScale, col, 0, rayTh);
+            }
+
             if (recruitSelected is not { } target)
                 return;
             if (!TryGetNodeCenter(target, out var targetC))
@@ -311,32 +692,34 @@ namespace Atlas
                 recruitSelected = null;   // outpost no longer on the atlas
                 return;
             }
-            var col = ImGuiHelper.Color(new Vector4(1f, 0.55f, 0.1f, 1f));
-            float th = MathF.Max(1.5f, uiScale * Settings.PathLineThickness * 2f);
-            float rayTh = MathF.Max(2f, 2.5f * uiScale);
-            var disp = ImGui.GetIO().DisplaySize;
-            static bool Off(Vector2 p, Vector2 d) => p.X < 0 || p.Y < 0 || p.X > d.X || p.Y > d.Y;
-
+            var pcol = ImGuiHelper.Color(RecruitPickedColor);
             drawList.ChannelsSetCurrent(ChannelLines);
-            if (routeReady && cameFrom != null && sources != null)
+            var ppath = canRoute ? PathFromAccessible(target, cameFrom, sources) : null;
+            DrawRecruitTarget(pendingRoutes, drawList, playerLocation, disp, pcol, th, rayTh, uiScale, targetC, ppath);
+            drawList.AddCircle(targetC, 16f * uiScale, pcol, 0, rayTh);
+            drawList.AddCircle(targetC, 21f * uiScale, pcol, 0, MathF.Max(1f, rayTh * 0.5f));
+        }
+
+        // Route (+ entry ring) to one outpost and a ray from the player when the target is off-screen
+        // (or when only the entry node is off-screen while the target is visible).
+        private void DrawRecruitTarget(
+            List<(List<StdTuple2D<int>> path, uint color, float thickness)> pendingRoutes,
+            ImDrawListPtr drawList, Vector2 playerLocation, Vector2 disp, uint col, float th, float rayTh,
+            float uiScale, Vector2 targetC, List<StdTuple2D<int>> path)
+        {
+            static bool Off(Vector2 p, Vector2 d) => p.X < 0 || p.Y < 0 || p.X > d.X || p.Y > d.Y;
+            if (path != null && path.Count >= 2)
             {
-                var path = PathFromAccessible(target, cameFrom, sources);
-                if (path != null && path.Count >= 2)
+                pendingRoutes.Add((path, col, th));
+                if (TryGetNodeCenter(path[0], out var startC))
                 {
-                    pendingRoutes.Add((path, col, th));
-                    // Entry node (where the run starts): ring, and a ray when it is off-screen too.
-                    if (TryGetNodeCenter(path[0], out var startC))
-                    {
-                        if (Off(startC, disp) && !Off(targetC, disp))
-                            drawList.AddLine(playerLocation, startC, col, rayTh);
-                        drawList.AddCircle(startC, 16f * uiScale, ImGuiHelper.Color(new Vector4(0.2f, 1f, 0.2f, 1f)), 0, rayTh);
-                    }
+                    if (Off(startC, disp) && !Off(targetC, disp))
+                        drawList.AddLine(playerLocation, startC, col, rayTh);
+                    drawList.AddCircle(startC, 16f * uiScale, ImGuiHelper.Color(new Vector4(0.2f, 1f, 0.2f, 1f)), 0, rayTh);
                 }
             }
             if (Off(targetC, disp))
                 drawList.AddLine(playerLocation, targetC, col, rayTh);
-            drawList.AddCircle(targetC, 16f * uiScale, col, 0, rayTh);
-            drawList.AddCircle(targetC, 21f * uiScale, col, 0, MathF.Max(1f, rayTh * 0.5f));
         }
     }
 }

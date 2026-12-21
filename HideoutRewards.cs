@@ -141,13 +141,19 @@ namespace Atlas
             {
                 if (!nd.GridPosition.Equals(grid))
                     continue;
-                var ub = Read<UiElementBaseOffset>(nd.Address);
-                var sc = ComputeScalePair(in ub);
-                center = GetLeafTopLeft(in ub) + new Vector2(ub.UnscaledSize.X * sc.X, ub.UnscaledSize.Y * sc.Y) * 0.5f;
+                center = NodeCenterAt(nd.Address);
                 return true;
             }
             center = default;
             return false;
+        }
+
+        // Screen centre of the node widget at `address` (valid for off-screen nodes too).
+        private Vector2 NodeCenterAt(IntPtr address)
+        {
+            var ub = Read<UiElementBaseOffset>(address);
+            var sc = ComputeScalePair(in ub);
+            return GetLeafTopLeft(in ub) + new Vector2(ub.UnscaledSize.X * sc.X, ub.UnscaledSize.Y * sc.Y) * 0.5f;
         }
 
         // Reward label above every on-screen hideout node.

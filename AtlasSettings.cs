@@ -74,6 +74,11 @@ namespace Atlas
         // Compact label: one rounded pill [hops | name + content icons | rating] instead of the
         // name box with separate pills / an icon row above it.
         public bool CompactLabels = true;
+        // Zone summaries: while zoomed out, each same-biome patch of ordinary maps is one pill
+        // (map count + content with counts) instead of a label per map.
+        public bool ZoneSummary = true;
+        public int ZoneSummaryZoomSteps = 0;   // also this many wheel notches closer than the farthest zoom
+        public int ZoneSummaryMinMaps = 3;     // smaller patches keep their per-map labels
         // Castle-league faction standings window on the atlas (web.poecdn.com/api/endgame-castles/<league>).
         public bool ShowFactionPanel = true;
         public string FactionLeague = "Conquerors of Wraeclast";
@@ -92,6 +97,10 @@ namespace Atlas
         // Recruitment Outposts on the atlas: table in the Factions tab + troop label on the node itself.
         public bool RecruitMapLabels = true;
         public bool RecruitOpenOnly = false;
+        // Troops ticked in the recruitment table (ConquerorsTroopTypes Id, one per tier). Their outposts
+        // get a ring on the atlas and are route targets like content-route matches.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> RecruitWanted = [];
         // Factions tab: floating diagnostics window (every stage of the faction / outpost / army / battle pipeline).
         public bool FactionDiagnostics = false;
         // While any Expedition mod route is selected, drop the labels of Ocean (sea) maps that carry none.

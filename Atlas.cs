@@ -619,6 +619,7 @@ namespace Atlas
             Vector4 hoverCardRouteColor = default;
             var hoverCardVia = HoverViaScratch;    // routes passing THROUGH the hovered map: target name + colour
             hoverCardVia.Clear();
+            int hoverZone = -1;                    // zone-summary pill under the cursor (tooltip)
 
             using (new FontScaleScope(uiScale))
             {
@@ -647,7 +648,7 @@ namespace Atlas
                     (doSearch || wantContentRoute || Settings.DrawLinesToUniqueMaps
                      || Settings.PathToLineageMaps || Settings.PathToArbiterMaps
                      || (Settings.ShowHideoutRewardsWindow && hideoutSelected.HasValue)
-                     || recruitSelected.HasValue);
+                     || recruitSelected.HasValue || recruitWantedNodes.Count > 0);
                 long tRoute = Stopwatch.GetTimestamp();
                 if (wantRoute)
                 {
@@ -830,6 +831,11 @@ namespace Atlas
                     passNearNodes.Clear();
                 }
                 this.RefreshRecruitOutposts();
+                // Zone summaries (farthest zoom): ordinary maps fold into one pill per same-biome patch.
+                bool zoneMode = !ritualShowAll && this.ZoneSummaryActive(in atlasUi);
+                if (zoneMode)
+                    this.RebuildZones(atlasPanelAddr);
+                this.BeginZoneFrame();
                 foreach (var nd in nodeCache)
                 {
                     if (!nd.Drawable)
@@ -856,7 +862,9 @@ namespace Atlas
                     ContentRouteEntry contentEntry = null;
                     ContentGroupSettings contentGroup = null;
                     bool targetContent = !completed && MatchContentRoute(in nd, out contentEntry, out contentGroup);
-                    bool routeTarget = targetUnique || targetLineage || targetArbiter || targetContent || doSearch;
+                    // Outposts of a troop ticked in the Factions recruitment table stay visible too.
+                    bool targetRecruit = recruitWantedNodes.Count > 0 && recruitWantedNodes.Contains(nd.Address);
+                    bool routeTarget = targetUnique || targetLineage || targetArbiter || targetContent || targetRecruit || doSearch;
 
                     // A predicted candidate keeps its label (candidates are usually fogged/not
                     // accessible, which the hide toggles would cull).
@@ -917,6 +925,18 @@ namespace Atlas
                         && !(this.ritualHoverGrid is { } rhg && rhg.Equals(nd.GridPosition)))
                         continue;
 
+                    // Zone summary: an ordinary map that is no route target / candidate and isn't in a
+                    // user map group is drawn by its zone's pill (after the pass), not by its own label.
+                    if (zoneMode && !routeTarget && !ritualCand
+                        && zoneOfNode.TryGetValue(nd.Address, out int zoneIdx)
+                        && (Settings.MapGroups.Count == 0 || !Settings.MapGroups.Exists(g => g.Maps.Exists(
+                            m => NormalizeName(m).Equals(mapName, StringComparison.OrdinalIgnoreCase)))))
+                    {
+                        if (coarseBounds.Contains(nodeCenter.X, nodeCenter.Y))
+                            this.TouchZone(zoneIdx, nodeCenter);
+                        continue;
+                    }
+
                     // Coarse off-screen skip BEFORE CalcTextSize (the per-node hot cost). Route/search
                     // targets draw a line even when off-screen, so they're exempt and handled below.
                     if (!routeTarget && !coarseBounds.Contains(nodeCenter.X, nodeCenter.Y))
@@ -941,14 +961,18 @@ namespace Atlas
                     // Target-farming entry (its pointer is drawn after the pass, see DrawOffscreenPointers).
                     bool pointerRoute = false;
                     int pointerHops = -1;
-                    if (shouldDrawSearch || targetContent || targetUnique || targetLineage || targetArbiter)
+                    bool recruitRoute = false;
+                    if (shouldDrawSearch || targetContent || targetUnique || targetLineage || targetArbiter || targetRecruit)
                     {
                         // Content routes carry their own colour/thickness/hop-limit; search takes
-                        // precedence over a content match on the same node.
+                        // precedence over a content match on the same node. Outposts of a troop ticked
+                        // in the Factions recruitment table route like content targets.
                         bool contentRoute = targetContent && !shouldDrawSearch;
-                        pointerRoute = contentRoute && Settings.ShowOffscreenContentPointer;
+                        recruitRoute = targetRecruit && !shouldDrawSearch && !contentRoute;
+                        pointerRoute = (contentRoute || recruitRoute) && Settings.ShowOffscreenContentPointer;
                         uint lineColor = shouldDrawSearch ? SearchLineColor
                             : contentRoute ? ImGuiHelper.Color(contentEntry.LineColor)
+                            : recruitRoute ? ImGuiHelper.Color(RecruitWantedColor)
                             : targetUnique ? UniqueLineColor
                             : targetLineage ? LineageLineColor
                             : ArbiterLineColor;
@@ -1039,7 +1063,13 @@ namespace Atlas
                     // beyond the search route range — that's exactly when the arrow is needed.
                     string pointerLabel = null;
                     Vector4 pointerColor = default;
-                    if (pointerRoute)
+                    if (pointerRoute && recruitRoute)
+                    {
+                        // The outpost's troop (even with troop labels on the atlas switched off).
+                        pointerLabel = recruitLabels.TryGetValue(nd.Address, out var troopLabel) ? troopLabel : mapName;
+                        pointerColor = RecruitWantedColor;
+                    }
+                    else if (pointerRoute)
                     {
                         pointerLabel = ContentEntryDisplayName(contentEntry);
                         pointerColor = contentEntry.LineColor;
@@ -1344,10 +1374,14 @@ namespace Atlas
                         DrawContentDots(drawList, nd.ContentCount, labelCenterX, ref nextRowTopY, rowGap, uiScale);
                 }
 
+                if (zoneMode)
+                    hoverZone = this.DrawZonePills(drawList, in screenBounds, uiScale, mousePos);
+
                 // Player-hideout rewards: route to the hideout picked in the window + reward labels.
                 if (routeReady)
                     this.AddHideoutRoute(pendingRoutes, accessibleCameFrom, accessibleSet, drawList, playerLocation, uiScale);
-                // Recruitment outpost picked in the Factions table: route + ring (+ ray when off-screen).
+                // Recruitment table: ticked troops (rings + route/ray to the nearest of each tier) and the
+                // single outpost picked there (route + ring + ray).
                 this.DrawRecruitRoute(pendingRoutes, routeReady, accessibleCameFrom, accessibleSet, drawList, playerLocation, uiScale);
                 if (!ritualShowAll)
                     this.DrawHideoutLabels(drawList, in panelRect, uiScale);
@@ -1443,6 +1477,8 @@ namespace Atlas
 
             if (hoverCard && hoverContentName == null)
                 this.DrawNodeHoverCard(in hoverCardNode, hoverCardName, hoverCardHops, hoverCardRoute, hoverCardRouteColor, hoverCardVia);
+            else if (hoverZone >= 0 && hoverContentName == null)
+                this.DrawZoneTooltip(hoverZone);
 
             // "Head of the King Rewards" planner window — after the FontScaleScope so its text stays
             // normal-sized regardless of the overlay label scale.
