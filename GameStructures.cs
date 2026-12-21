@@ -112,6 +112,9 @@ namespace Atlas
         public byte BiomeId;
         public AtlasNodeState State;
         public StdTuple2D<int> GridPosition;
+        // Accessible bit set but the gate byte still 0: a locked gated node (boss/special) that the
+        // status byte alone reports as runnable. Reads as None; routes must not pass through it.
+        public bool GateLocked;
 
         public readonly bool IsAccessible => State == AtlasNodeState.AccessibleNow || State == AtlasNodeState.CompletedBase;
         public readonly bool IsNotAccessible => !IsAccessible;
@@ -133,8 +136,21 @@ namespace Atlas
         internal const int GridOffset = 0x348;         // 1.0: 0x320 -> 0x348         // node-relative (2026-11-07: 0x310 -> 0x320; 0.5.5 had moved it 0x320 -> 0x310)
         internal const int BiomeIdOffset = 0x2F6;      // 1.0: B+0x2F6 (node+0x356)      // B-relative (2026-11-07: 0x2BE -> 0x2CE; 0.5.5 had moved it 0x2CE -> 0x2BE)
         internal const int MapRowPtrOffset = 0x2B0;    // 1.0: B+0x2B0 (node+0x310)    // B-relative (0.5.5; was 0x2A0)
+        // B+0x303 (node+0x363): 0x01 on every accessible/completed node (live 1.0 hf4, 2026-12-21: 55/55);
+        // 0 on a locked gated node even when its accessible bit is set (user report: Crux of Nothingness
+        // routes). On locked plain nodes it holds unrelated values (0x5B/0xD1), so only "== 0" is used.
+        internal const int GateByteOffset = 0x303;
         private const byte AccessibleBit = 0x01;      // bit 0 = unlocked / accessible (also set on completed)
         private const byte CompletedBit = 0x02;       // bit 1 = completed at least once
+
+        // Gate check for a node whose state came from elsewhere (core AtlasMaps): true when the
+        // gate byte is 0, i.e. an "accessible" state must not be trusted.
+        public static bool ReadGateClosed(IntPtr nodeAddr)
+        {
+            var a = Atlas.Read<IntPtr>(IntPtr.Add(nodeAddr, 0x10));
+            var b = a == IntPtr.Zero ? IntPtr.Zero : Atlas.Read<IntPtr>(IntPtr.Add(a, 0x20));
+            return b != IntPtr.Zero && Atlas.Read<byte>(IntPtr.Add(b, GateByteOffset)) == 0;
+        }
 
         public static AtlasNode Load(IntPtr nodeAddr)
         {
@@ -174,6 +190,11 @@ namespace Atlas
             byte status = Atlas.Read<byte>(IntPtr.Add(b, StatusByteOffset));
             bool completed = (status & CompletedBit) != 0;
             bool accessible = (status & AccessibleBit) != 0;
+            if (accessible && !completed && Atlas.Read<byte>(IntPtr.Add(b, GateByteOffset)) == 0)
+            {
+                accessible = false;
+                node.GateLocked = true;
+            }
 
             var c = Atlas.Read<IntPtr>(IntPtr.Add(b, MapRowPtrOffset));
             if (c != IntPtr.Zero)

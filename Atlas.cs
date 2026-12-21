@@ -281,7 +281,14 @@ namespace Atlas
             public StdTuple2D<int> GridPosition;
             public int Rating;              // 0..10 from config/mapratings.json, keyed by MapInfo.Name (-1 = unrated)
             public bool RitualSpecial;      // game's ritual reach-check refuses this node (dat-row category != 0)
+            public bool RouteNoTransit;     // a route may END here but not pass through (locked gate / uncompleted Crux)
         }
+
+        // Locked gated node, or the uncompleted Crux of Nothingness (RitualLeagueBoss): reaching
+        // the maps behind it would need it run first, so it is a route destination, never a hop.
+        private static bool IsRouteNoTransit(bool gateLocked, AtlasNodeState state, string internalId) =>
+            gateLocked || (state != AtlasNodeState.CompletedBase
+                           && string.Equals(internalId, "RitualLeagueBoss", StringComparison.OrdinalIgnoreCase));
         private readonly List<NodeData> nodeCache = new();
         // Uncharted Waters ships found in the atlas children list, with the button's grid coords
         // (== the grid of the chunk node the button snapped to) and the 16x16 chunk they chart
@@ -655,8 +662,11 @@ namespace Atlas
                     routeCenters = new Dictionary<StdTuple2D<int>, Vector2>(nodeCache.Count, GridEq);
                     routeBlocked = new HashSet<StdTuple2D<int>>(GridEq);
                     accessibleSet = new HashSet<StdTuple2D<int>>(GridEq);
+                    var routeNoTransit = new HashSet<StdTuple2D<int>>(GridEq);
                     foreach (var nd in nodeCache)
                     {
+                        if (nd.RouteNoTransit)
+                            routeNoTransit.Add(nd.GridPosition);
                         var ub = ReadBaseCached(nd.Address);
                         var sc = ComputeScalePair(in ub);
                         var tl = GetLeafTopLeft(in ub);
@@ -674,7 +684,7 @@ namespace Atlas
                     // Routes start from the accessible frontier (nodes you can run now), NOT from the
                     // player: one multi-source BFS from all accessible nodes gives, for every target,
                     // the shortest hop path back to its nearest accessible entry.
-                    accessibleCameFrom = MultiSourceBfs(routeGraph, accessibleSet, routeBlocked);
+                    accessibleCameFrom = MultiSourceBfs(routeGraph, accessibleSet, routeBlocked, routeNoTransit);
                     routeReady = accessibleSet.Count > 0;
 
                     // Anchor at the "you are here" marker (it renders on the current map node):
@@ -970,7 +980,9 @@ namespace Atlas
                         bool contentRoute = targetContent && !shouldDrawSearch;
                         recruitRoute = targetRecruit && !shouldDrawSearch && !contentRoute;
                         pointerRoute = (contentRoute || recruitRoute) && Settings.ShowOffscreenContentPointer;
-                        uint lineColor = shouldDrawSearch ? SearchLineColor
+                        // A search/Find hit that is also an enabled content target keeps the
+                        // content's colour (white only for plain search hits).
+                        uint lineColor = shouldDrawSearch ? (targetContent ? ImGuiHelper.Color(contentEntry.LineColor) : SearchLineColor)
                             : contentRoute ? ImGuiHelper.Color(contentEntry.LineColor)
                             : recruitRoute ? ImGuiHelper.Color(RecruitWantedColor)
                             : targetUnique ? UniqueLineColor
@@ -1252,7 +1264,8 @@ namespace Atlas
                             if (shouldDrawSearch)
                             {
                                 hoverCardRoute = this.L("atlas.card.route_search", "Search");
-                                hoverCardRouteColor = ImGui.ColorConvertU32ToFloat4(SearchLineColor);
+                                hoverCardRouteColor = targetContent && contentEntry != null
+                                    ? contentEntry.LineColor : ImGui.ColorConvertU32ToFloat4(SearchLineColor);
                             }
                             else if (targetContent && contentEntry != null)
                             {
@@ -1601,6 +1614,7 @@ namespace Atlas
                     GridPosition = node.GridPosition,
                     Rating = GetMapRating(mapInfo),
                     RitualSpecial = this.RitualFeaturesOn && IsRitualSpecialNode(addr),
+                    RouteNoTransit = IsRouteNoTransit(node.GateLocked, node.State, internalId),
                 });
             }
         }
@@ -1701,6 +1715,7 @@ namespace Atlas
                 GridPosition = node.GridPosition,
                 Rating = GetMapRating(mapInfo),
                 RitualSpecial = this.RitualFeaturesOn && IsRitualSpecialNode(addr),
+                RouteNoTransit = IsRouteNoTransit(node.GateLocked, node.State, internalId),
             };
         }
 
@@ -1813,6 +1828,7 @@ namespace Atlas
                 ulong sig = gridRaw;
                 sig = sig * 31 + f;
                 sig = sig * 31 + BlockU8(InlineB + AtlasNode.StatusByteOffset);
+                sig = sig * 31 + BlockU8(InlineB + AtlasNode.GateByteOffset);
                 sig = sig * 31 + BlockU8(InlineB + AtlasNode.BiomeIdOffset);
                 sig = sig * 31 + BlockU64(InlineB + AtlasNode.MapRowPtrOffset);
                 sig = sig * 31 + BlockU64(ContentVecBeginOffset);
@@ -2012,6 +2028,13 @@ namespace Atlas
                     var badgeIds = ToUintArray(nBadgeIds?.GetValue(map));
                     var mapName = ResolveLocalizedName(internalId, mapInfo, EffectiveLanguage);
                     var nodeAddr = (IntPtr)(nAddress.GetValue(map) ?? IntPtr.Zero);
+                    // The core decodes the status byte alone, so a locked gated node reads as
+                    // accessible there too: re-check its gate byte (one read chain, accessible nodes only).
+                    var coreState = ConvertCoreState(nState?.GetValue(map));
+                    bool gateLocked = coreState == AtlasNodeState.AccessibleNow && nodeAddr != IntPtr.Zero
+                        && AtlasNode.ReadGateClosed(nodeAddr);
+                    if (gateLocked)
+                        coreState = AtlasNodeState.None;
                     newCache.Add(new NodeData
                     {
                         Address = nodeAddr,
@@ -2021,7 +2044,7 @@ namespace Atlas
                         Drawable = !string.IsNullOrWhiteSpace(mapName) && IsPrintableUnicode(mapName),
                         MapInfo = mapInfo,
                         BiomeId = (byte)(nBiome.GetValue(map) ?? (byte)0),
-                        State = ConvertCoreState(nState?.GetValue(map)),
+                        State = coreState,
                         RawContents = new List<string>(),
                         ContentCount = (int)(nBadgeCount?.GetValue(map) ?? 0),
                         ContentTokens = ModStatIds(modStats),
@@ -2031,6 +2054,7 @@ namespace Atlas
                         GridPosition = (StdTuple2D<int>)(nGrid.GetValue(map) ?? default(StdTuple2D<int>)),
                         Rating = GetMapRating(mapInfo),
                         RitualSpecial = this.RitualFeaturesOn && IsRitualSpecialNode(nodeAddr),
+                        RouteNoTransit = IsRouteNoTransit(gateLocked, coreState, internalId),
                     });
                 }
 
@@ -2187,14 +2211,18 @@ namespace Atlas
         private static Dictionary<StdTuple2D<int>, StdTuple2D<int>> MultiSourceBfs(
             Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> graph,
             HashSet<StdTuple2D<int>> sources,
-            HashSet<StdTuple2D<int>> blocked)
+            HashSet<StdTuple2D<int>> blocked,
+            HashSet<StdTuple2D<int>> noTransit = null)
         {
             var cameFrom = new Dictionary<StdTuple2D<int>, StdTuple2D<int>>(GridEq);
             var visited = new HashSet<StdTuple2D<int>>(GridEq);
             var queue = new Queue<StdTuple2D<int>>();
 
+            // A no-transit node is reachable (it gets a cameFrom / stays its own source) but is
+            // never expanded, so no path continues through it.
             foreach (var s in sources)
-                if (graph.ContainsKey(s) && !blocked.Contains(s) && visited.Add(s))
+                if (graph.ContainsKey(s) && !blocked.Contains(s) && visited.Add(s)
+                    && (noTransit == null || !noTransit.Contains(s)))
                     queue.Enqueue(s);
 
             while (queue.Count > 0)
@@ -2205,7 +2233,8 @@ namespace Atlas
                     if (blocked.Contains(nb) || !visited.Add(nb))
                         continue;
                     cameFrom[nb] = cur;
-                    queue.Enqueue(nb);
+                    if (noTransit == null || !noTransit.Contains(nb))
+                        queue.Enqueue(nb);
                 }
             }
 

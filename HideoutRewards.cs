@@ -81,15 +81,18 @@ namespace Atlas
             var graph = GetConnectionGraph(atlasPanelAddr);
             var sources = new HashSet<StdTuple2D<int>>(GridEq);
             var blocked = new HashSet<StdTuple2D<int>>(GridEq);
+            var noTransit = new HashSet<StdTuple2D<int>>(GridEq);
             foreach (var nd in nodeCache)
             {
+                if (nd.RouteNoTransit)
+                    noTransit.Add(nd.GridPosition);
                 if (nd.State == AtlasNodeState.AccessibleNow)
                     sources.Add(nd.GridPosition);
                 else if (nd.State == AtlasNodeState.Failed)
                     blocked.Add(nd.GridPosition);
             }
 
-            var cameFrom = MultiSourceBfs(graph, sources, blocked);
+            var cameFrom = MultiSourceBfs(graph, sources, blocked, noTransit);
             foreach (var h in hideoutCache)
             {
                 var path = PathFromAccessible(h.Grid, cameFrom, sources);
