@@ -293,28 +293,28 @@
    "w": 2500,
    "cond": 0,
    "stat": 26525,
-   "text": "Orbs of Annulment"
+   "text": "1 Orb of Annulment"
   },
   {
    "row": 42,
    "w": 1250,
    "cond": 0,
    "stat": 26525,
-   "text": "Orbs of Annulment"
+   "text": "2 Orbs of Annulment"
   },
   {
    "row": 43,
    "w": 2500,
    "cond": 0,
    "stat": 26526,
-   "text": "Orbs of Chance"
+   "text": "1 Orb of Chance"
   },
   {
    "row": 44,
    "w": 1250,
    "cond": 0,
    "stat": 26526,
-   "text": "Orbs of Chance"
+   "text": "2 Orbs of Chance"
   },
   {
    "row": 45,
@@ -363,112 +363,112 @@
    "w": 1792,
    "cond": 0,
    "stat": 26529,
-   "text": "Greater Chaos Orbs"
+   "text": "1 Greater Chaos Orb"
   },
   {
    "row": 52,
    "w": 896,
    "cond": 0,
    "stat": 26529,
-   "text": "Greater Chaos Orbs"
+   "text": "2 Greater Chaos Orbs"
   },
   {
    "row": 53,
    "w": 358,
    "cond": 0,
    "stat": 26529,
-   "text": "Greater Chaos Orbs"
+   "text": "5 Greater Chaos Orbs"
   },
   {
    "row": 54,
    "w": 5733,
    "cond": 0,
    "stat": 26530,
-   "text": "Greater Regal Orbs"
+   "text": "1 Greater Regal Orb"
   },
   {
    "row": 55,
    "w": 2867,
    "cond": 0,
    "stat": 26530,
-   "text": "Greater Regal Orbs"
+   "text": "2 Greater Regal Orbs"
   },
   {
    "row": 56,
    "w": 1147,
    "cond": 0,
    "stat": 26530,
-   "text": "Greater Regal Orbs"
+   "text": "5 Greater Regal Orbs"
   },
   {
    "row": 57,
    "w": 3480,
    "cond": 0,
    "stat": 26531,
-   "text": "Greater Exalted Orbs"
+   "text": "1 Greater Exalted Orb"
   },
   {
    "row": 58,
    "w": 1740,
    "cond": 0,
    "stat": 26531,
-   "text": "Greater Exalted Orbs"
+   "text": "2 Greater Exalted Orbs"
   },
   {
    "row": 59,
    "w": 696,
    "cond": 0,
    "stat": 26531,
-   "text": "Greater Exalted Orbs"
+   "text": "5 Greater Exalted Orbs"
   },
   {
    "row": 60,
    "w": 6100,
    "cond": 0,
    "stat": 26532,
-   "text": "Perfect Orbs of Augmentation"
+   "text": "1 Perfect Orb of Augmentation"
   },
   {
    "row": 61,
    "w": 3050,
    "cond": 0,
    "stat": 26532,
-   "text": "Perfect Orbs of Augmentation"
+   "text": "2 Perfect Orbs of Augmentation"
   },
   {
    "row": 62,
    "w": 3300,
    "cond": 0,
    "stat": 26533,
-   "text": "Perfect Orbs of Transmutation"
+   "text": "1 Perfect Orb of Transmutation"
   },
   {
    "row": 63,
    "w": 1650,
    "cond": 0,
    "stat": 26533,
-   "text": "Perfect Orbs of Transmutation"
+   "text": "2 Perfect Orbs of Transmutation"
   },
   {
    "row": 64,
    "w": 438,
    "cond": 0,
    "stat": 26534,
-   "text": "Perfect Chaos Orbs"
+   "text": "1 Perfect Chaos Orb"
   },
   {
    "row": 65,
    "w": 1400,
    "cond": 0,
    "stat": 26535,
-   "text": "Perfect Regal Orbs"
+   "text": "1 Perfect Regal Orb"
   },
   {
    "row": 66,
    "w": 420,
    "cond": 0,
    "stat": 26536,
-   "text": "Perfect Exalted Orbs"
+   "text": "1 Perfect Exalted Orb"
   }
  ]
 }

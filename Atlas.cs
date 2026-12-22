@@ -326,6 +326,8 @@ namespace Atlas
                 Settings = JsonConvert.DeserializeObject<AtlasSettings>(content, serializerSettings);
             }
 
+            MigrateRitualRewardLabels();
+
             LoadMapGroups();
             LoadBiomeMap();
             LoadContentMap();
@@ -4690,6 +4692,49 @@ namespace Atlas
         // Compact reward label for chain rows / route pills ("4 Exalted Orbs" → "Exalted Orbs x4").
         // Pattern-based over the known RitualAtlasLineMods texts; unknown texts pass through.
         private static readonly Dictionary<string, string> shortModCache = new();
+
+        // Until 1.0.11 these Rite rewards had no amount in ritualmods.json (one label for the 1/2/5
+        // rows), so saved weights / the planner filter use the amount-less label. Split each into its
+        // per-amount labels (weight × amount, like the Divine defaults); a label already saved under
+        // the new name wins.
+        private static readonly (string Old, (string Label, int Amount)[] New)[] RitualLabelSplits =
+        {
+            ("Orbs of Annulment", new[] { ("Orb of Annulment x1", 1), ("Orbs of Annulment x2", 2) }),
+            ("Orbs of Chance", new[] { ("Orb of Chance x1", 1), ("Orbs of Chance x2", 2) }),
+            ("Greater Chaos Orbs", new[] { ("Greater Chaos Orb x1", 1), ("Greater Chaos Orbs x2", 2), ("Greater Chaos Orbs x5", 5) }),
+            ("Greater Regal Orbs", new[] { ("Greater Regal Orb x1", 1), ("Greater Regal Orbs x2", 2), ("Greater Regal Orbs x5", 5) }),
+            ("Greater Exalted Orbs", new[] { ("Greater Exalted Orb x1", 1), ("Greater Exalted Orbs x2", 2), ("Greater Exalted Orbs x5", 5) }),
+            ("Perfect Orbs of Augmentation", new[] { ("Perfect Orb of Augmentation x1", 1), ("Perfect Orbs of Augmentation x2", 2) }),
+            ("Perfect Orbs of Transmutation", new[] { ("Perfect Orb of Transmutation x1", 1), ("Perfect Orbs of Transmutation x2", 2) }),
+            ("Perfect Chaos Orbs", new[] { ("Perfect Chaos Orb x1", 1) }),
+            ("Perfect Regal Orbs", new[] { ("Perfect Regal Orb x1", 1) }),
+            ("Perfect Exalted Orbs", new[] { ("Perfect Exalted Orb x1", 1) }),
+        };
+
+        private void MigrateRitualRewardLabels()
+        {
+            var weights = Settings.RitualRewardWeights;
+            var filter = (Settings.RitualRewardFilter ?? string.Empty)
+                .Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
+            bool filterChanged = false;
+            foreach (var (oldLabel, split) in RitualLabelSplits)
+            {
+                if (weights != null && weights.Remove(oldLabel, out int w))
+                {
+                    foreach (var (label, amount) in split)
+                        weights.TryAdd(label, w * amount);
+                }
+                if (filter.Remove(oldLabel))
+                {
+                    filterChanged = true;
+                    foreach (var (label, _) in split)
+                        if (!filter.Contains(label))
+                            filter.Add(label);
+                }
+            }
+            if (filterChanged)
+                Settings.RitualRewardFilter = string.Join("|", filter);
+        }
 
         private static string ShortModLabel(string text)
         {
