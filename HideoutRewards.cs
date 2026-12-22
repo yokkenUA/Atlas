@@ -42,6 +42,60 @@ namespace Atlas
 
         private bool HideoutFeatureOn => Settings.ShowHideoutRewardsWindow || Settings.ShowHideoutRewardLabels;
 
+        // 1.0c hideout bug (player report, not verified by us): a hideout reward placed on one of the
+        // maps added in the 1.0.3c patch (maps.json tag "1.0c_ho_bug") is never granted when that map
+        // is completed. Interim warning until the placement UI is mapped: such maps next to a
+        // not-completed player hideout get a red outline + a hover-card line, and the hideout window
+        // shows how many of them each hideout has around it.
+        private const string HideoutBugTag = "1.0c_ho_bug";
+        private static readonly Vector4 HideoutBugColor = new(1f, 0.2f, 0.15f, 1f);
+        private readonly HashSet<IntPtr> hoBugNodes = new();
+        private readonly Dictionary<StdTuple2D<int>, int> hoBugByHideout = new(GridEq);
+        private int hoBugStamp = -1;
+        private IntPtr hoBugPanel;
+
+        private void RebuildHideoutBugNodes(IntPtr atlasPanelAddr)
+        {
+            if (hoBugStamp == nodeCacheStamp && hoBugPanel == atlasPanelAddr)
+                return;
+            hoBugStamp = nodeCacheStamp;
+            hoBugPanel = atlasPanelAddr;
+            hoBugNodes.Clear();
+            hoBugByHideout.Clear();
+
+            Dictionary<StdTuple2D<int>, int> byGrid = null;
+            Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> graph = null;
+            for (int i = 0; i < nodeCache.Count; i++)
+            {
+                var hn = nodeCache[i];
+                if (!string.Equals(hn.InternalId, PlayerHideoutMapId, StringComparison.Ordinal)
+                    || hn.State == AtlasNodeState.CompletedBase)
+                    continue;
+                if (graph == null)
+                {
+                    graph = GetConnectionGraph(atlasPanelAddr);
+                    byGrid = new Dictionary<StdTuple2D<int>, int>(nodeCache.Count, GridEq);
+                    for (int j = 0; j < nodeCache.Count; j++)
+                        byGrid[nodeCache[j].GridPosition] = j;
+                }
+                if (!graph.TryGetValue(hn.GridPosition, out var nbrs))
+                    continue;
+                int count = 0;
+                foreach (var g in nbrs)
+                {
+                    if (!byGrid.TryGetValue(g, out int k))
+                        continue;
+                    var nb = nodeCache[k];
+                    if (nb.State == AtlasNodeState.CompletedBase || !(nb.MapInfo?.HasTag(HideoutBugTag) ?? false))
+                        continue;
+                    hoBugNodes.Add(nb.Address);
+                    count++;
+                }
+                if (count > 0)
+                    hoBugByHideout[hn.GridPosition] = count;
+            }
+        }
+
         // Runs on the node-cache interval. Only the (few) hideout nodes are read; the BFS for the
         // "maps away" column is done only while the window is open.
         private void RefreshHideoutCache(IntPtr atlasPanelAddr)
@@ -53,6 +107,9 @@ namespace Atlas
             foreach (var nd in nodeCache)
             {
                 if (!string.Equals(nd.InternalId, PlayerHideoutMapId, StringComparison.Ordinal))
+                    continue;
+                // A completed hideout's reward is already claimed: leave it out of the window and labels.
+                if (nd.State == AtlasNodeState.CompletedBase)
                     continue;
 
                 var entry = new HideoutEntry
@@ -257,6 +314,15 @@ namespace Atlas
                             string.IsNullOrEmpty(h.Owner) ? "?" : h.Owner, h.Grid.X, h.Grid.Y);
                         if (ImGui.Selectable(label, sel, ImGuiSelectableFlags.SpanAllColumns))
                             hideoutSelected = sel ? null : h.Grid;
+                        if (hoBugByHideout.TryGetValue(h.Grid, out int bugN))
+                        {
+                            if (ImGui.IsItemHovered())
+                                ImGui.SetTooltip(this.L("atlas.hideout_bug_hint",
+                                    "Maps added in 1.0.3c next to this hideout (red outline on the atlas): a reward placed on them is reportedly never granted."));
+                            ImGui.SameLine();
+                            ImGui.TextColored(new Vector4(1f, 0.35f, 0.3f, 1f), string.Format(CultureInfo.InvariantCulture,
+                                this.L("atlas.hideout_bug_count", "! {0} bugged"), bugN));
+                        }
                         ImGui.TableNextColumn();
                         ImGui.TableNextColumn();
                         ImGui.TextUnformatted(HopsText(h));

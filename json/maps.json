@@ -980,7 +980,7 @@
       "name": "Mezzanine",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Mezzanine",
          "french": "Mezzanine",
@@ -3317,7 +3317,7 @@
       "name": "Colony",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Colony",
          "french": "Colonie",
@@ -3335,7 +3335,7 @@
       "name": "Cabaret",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Cabaret",
          "french": "Cabaret",
@@ -3353,7 +3353,7 @@
       "name": "Cloister",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Cloister",
          "french": "Cloister",
@@ -3371,7 +3371,7 @@
       "name": "Domicile",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Domicile",
          "french": "Domicile",
@@ -3389,7 +3389,7 @@
       "name": "Ghetto",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Ghetto",
          "french": "Ghetto",
@@ -3425,7 +3425,7 @@
       "name": "Mausoleum",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Mausoleum",
          "french": "Mausoleum",
@@ -3443,7 +3443,7 @@
       "name": "Plaza",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Plaza",
          "french": "Plaza",
@@ -3461,7 +3461,7 @@
       "name": "Septic",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Septic",
          "french": "Septic",
@@ -3479,7 +3479,7 @@
       "name": "Wharf",
       "type": "normal",
       "group": "map",
-      "tags": [],
+      "tags": ["1.0c_ho_bug"],
       "translates": {
          "english": "Wharf",
          "french": "Wharf",

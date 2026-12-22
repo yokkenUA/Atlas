@@ -846,6 +846,7 @@ namespace Atlas
                 if (zoneMode)
                     this.RebuildZones(atlasPanelAddr);
                 this.BeginZoneFrame();
+                this.RebuildHideoutBugNodes(atlasPanelAddr);
                 foreach (var nd in nodeCache)
                 {
                     if (!nd.Drawable)
@@ -881,6 +882,8 @@ namespace Atlas
                     string ritualPredText = null;
                     bool ritualCand = Settings.ShowRitualPrediction
                         && this.ritualPredictions.TryGetValue(nd.GridPosition, out ritualPredText);
+                    // 1.0c-patch map next to a player hideout: its warning outline must stay visible.
+                    bool hoBug = hoBugNodes.Count > 0 && hoBugNodes.Contains(nd.Address);
 
                     if (!ritualShowAll)
                     {
@@ -889,7 +892,7 @@ namespace Atlas
                             continue;
                         if (Settings.HideCompletedMaps && completed && !ritualCand)
                             continue;
-                        if (Settings.HideNotAccessibleMaps && notAccessible && !routeTarget && !ritualCand)
+                        if (Settings.HideNotAccessibleMaps && notAccessible && !routeTarget && !ritualCand && !hoBug)
                             continue;
                         if (Settings.HideAvailableMaps && available && !routeTarget && !ritualCand)
                             continue;
@@ -901,7 +904,7 @@ namespace Atlas
                     // and the ancestor walk in GetLeafTopLeft is O(1) via the per-frame parentOffsetCache.
                     // A node that is no route target and sits far off screen only gets culled below,
                     // so its position read is skipped except on the periodic full scan (see passNear).
-                    if (!passFullScan && !routeTarget && !ritualCand && !passNearNodes.Contains(nd.Address))
+                    if (!passFullScan && !routeTarget && !ritualCand && !hoBug && !passNearNodes.Contains(nd.Address))
                         continue;
                     var uiBase = ReadBaseCached(nd.Address);
                     var nodeScale = ComputeScalePair(in uiBase);
@@ -937,7 +940,7 @@ namespace Atlas
 
                     // Zone summary: an ordinary map that is no route target / candidate and isn't in a
                     // user map group is drawn by its zone's pill (after the pass), not by its own label.
-                    if (zoneMode && !routeTarget && !ritualCand
+                    if (zoneMode && !routeTarget && !ritualCand && !hoBug
                         && zoneOfNode.TryGetValue(nd.Address, out int zoneIdx)
                         && (Settings.MapGroups.Count == 0 || !Settings.MapGroups.Exists(g => g.Maps.Exists(
                             m => NormalizeName(m).Equals(mapName, StringComparison.OrdinalIgnoreCase)))))
@@ -1207,6 +1210,16 @@ namespace Atlas
                         var h2 = new Vector2(th * 0.5f, th * 0.5f);
                         drawList.AddRect(bgPos - h2, bgPos + bgSize + h2, labelRouteColor | 0xFF000000u,
                             rounding + th * 0.5f, ImDrawFlags.RoundCornersAll, th);
+                    }
+
+                    // 1.0c hideout bug: a thick red outline, outside any route/biome border, on a
+                    // 1.0.3c map next to a player hideout (don't place the hideout reward there).
+                    if (hoBug)
+                    {
+                        float th = MathF.Max(2f, 3f * uiScale);
+                        var off = new Vector2(th * 1.5f, th * 1.5f);
+                        drawList.AddRect(bgPos - off, bgPos + bgSize + off, ImGuiHelper.Color(HideoutBugColor),
+                            rounding + th * 1.5f, ImDrawFlags.RoundCornersAll, th);
                     }
 
                     drawList.AddRectFilled(bgPos, bgPos + bgSize, ImGuiHelper.Color(backgroundColor), rounding);
@@ -2290,6 +2303,14 @@ namespace Atlas
                 ImGui.TextColored(grey, this.L("atlas.card.rating", "Rating") + ": ");
                 ImGui.SameLine(0f, 0f);
                 ImGui.TextColored(rc, nd.Rating.ToString(CultureInfo.InvariantCulture));
+            }
+
+            if (hoBugNodes.Contains(nd.Address))
+            {
+                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 22f);
+                ImGui.TextColored(HideoutBugColor, this.L("atlas.card.hideout_bug",
+                    "Don't place a hideout reward here: on maps added in 1.0.3c it is reportedly never granted."));
+                ImGui.PopTextWrapPos();
             }
 
             // Why the route leads here: the Target entry (and its group) that matched this map.

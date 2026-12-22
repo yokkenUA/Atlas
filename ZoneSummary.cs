@@ -46,10 +46,14 @@ namespace Atlas
 
         // A map that folds into its zone: an ordinary map (maps.json type "normal", no tags). Uniques,
         // towers, hideouts, citadels, bosses, Conquerors nodes (not in maps.json)… keep their label.
+        // Informational maps.json tags that don't make a map special: such a map still folds into
+        // its zone pill (e.g. "1.0c_ho_bug" marks maps affected by the 1.0c hideout bug).
+        private static readonly HashSet<string> ZoneNeutralTags = new(StringComparer.OrdinalIgnoreCase) { "1.0c_ho_bug" };
+
         private static bool IsZoneMap(in NodeData nd) =>
             nd.MapInfo != null
             && string.Equals(nd.MapInfo.Type, "normal", StringComparison.OrdinalIgnoreCase)
-            && (nd.MapInfo.Tags == null || nd.MapInfo.Tags.Count == 0);
+            && (nd.MapInfo.Tags == null || nd.MapInfo.Tags.TrueForAll(ZoneNeutralTags.Contains));
 
         // ResolveContentToken keeps an unknown token as its low16 hex ("5E32") for RE labeling; a
         // zone summary lists only content with a name.
