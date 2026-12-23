@@ -24,8 +24,8 @@ namespace Atlas
     // (route, hop pill, off-screen pointer — drawn by the main node pass in Atlas.cs).
     public sealed partial class Atlas
     {
-        private const int RecruitRowByteOffset = 0x367;
-        private const uint StatRecruitsRemaining = 0x716C;
+        private const int RecruitRowByteOffset = 0x369; // 1.0.1: 0x367 -> 0x369 (AtlasNode_ctor +2 block)
+        private const uint StatRecruitsRemaining = 0x7171;
         private static readonly long RecruitRefreshTicks = Stopwatch.Frequency / 2;
         private static readonly Vector4 RecruitWantedColor = new(1f, 0.82f, 0.15f, 1f);
         private static readonly Vector4 RecruitPickedColor = new(1f, 0.55f, 0.1f, 1f);
@@ -110,6 +110,11 @@ namespace Atlas
         private Dictionary<int, ConqRecruitRow> conqRecruitByRow;
         private readonly List<RecruitOutpost> recruitOutposts = new();
         private readonly Dictionary<IntPtr, string> recruitLabels = new();
+        // Compact pill: name without the tier suffix (the tier is a star), and the troop's veterancy.
+        private readonly Dictionary<IntPtr, string> recruitShortLabels = new();
+        private readonly Dictionary<IntPtr, int> recruitTiers = new();
+        // The game's world-map "hire" button (Art/2DArt/UIImages/InGame/Conquerors/WorldMapHireButtonNormal).
+        private const string RecruitIconName = "WorldMapHireButtonNormal";
         // Not-yet-done outposts whose troop is ticked: never culled by the hide filters (Atlas.cs).
         private readonly HashSet<IntPtr> recruitWantedNodes = new();
         // Every tier ConquerorsAtlasRecruits can offer, by troop name / by Id (built once).
@@ -202,6 +207,8 @@ namespace Atlas
             recruitStamp = nodeCacheStamp;
             recruitOutposts.Clear();
             recruitLabels.Clear();
+            recruitShortLabels.Clear();
+            recruitTiers.Clear();
             recruitWantedNodes.Clear();
             recruitDiagTicks = now;
             recruitDiagNodes = nodeCache.Count;
@@ -257,9 +264,12 @@ namespace Atlas
                 };
                 recruitOutposts.Add(o);
                 if (troop != null)
-                    recruitLabels[nd.Address] = units > 0
-                        ? RecruitTroopName(troop) + " ×" + units.ToString("#,0", nfi)
-                        : RecruitTroopName(troop);
+                {
+                    string count = units > 0 ? " ×" + units.ToString("#,0", nfi) : string.Empty;
+                    recruitLabels[nd.Address] = RecruitTroopName(troop) + count;
+                    recruitShortLabels[nd.Address] = troop.Name + count;
+                    recruitTiers[nd.Address] = troop.Veterancy;
+                }
                 if (o.State != AtlasNodeState.CompletedBase && IsRecruitWanted(troop))
                     recruitWantedNodes.Add(nd.Address);
             }

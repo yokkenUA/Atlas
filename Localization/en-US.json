@@ -113,6 +113,12 @@
   "atlas.hideout_bug_count": "! {0} bugged",
   "atlas.hideout_bug_hint": "Maps added in 1.0.3c next to this hideout (red outline on the atlas): a reward placed on them is reportedly never granted.",
   "atlas.card.hideout_bug": "Don't place a hideout reward here: on maps added in 1.0.3c it is reportedly never granted.",
+  "atlas.hideout_bugged": "BUGGED",
+  "atlas.hideout_pick": "CLICK · {0} good maps around",
+  "atlas.hideout_pick_pointer": "Hideout reward pick",
+  "atlas.hideout_pick_alt": "pick · {0} good around",
+  "atlas.hideout_pick_summary": "Hideout reward: {0} eligible, {1} clickable. Best: {2} ({3} good maps around)",
+  "atlas.hideout_pick_none": "Hideout reward: {0} eligible, {1} clickable, no pick found",
   "atlas.hideout_count": "{0} hideouts in the loaded atlas area",
   "atlas.hideout_col_reward": "Reward",
   "atlas.hideout_col_count": "Hideouts",
@@ -301,6 +307,8 @@
   "atlas.team_show": "Recommend the best army on the army window",
   "atlas.team_hint": "Picks the best 8 stacks out of army + reserve by power, front/back roles and ally effects (auras). Green = take from reserve, red = drop from army. Open outposts that would improve it lead the table below in blue.",
   "atlas.team_take": "Take from reserve",
+  "atlas.team_yours": "Your army",
+  "atlas.team_ally": "Allied army",
   "atlas.team_scroll_up": "scroll up",
   "atlas.team_scroll_down": "scroll down"
 }

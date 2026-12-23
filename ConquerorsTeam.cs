@@ -148,6 +148,8 @@ namespace Atlas
     // Army window (castle "Your Army" + "Reserve Troops"): read both card lists, recommend the best
     // 8 out of army + reserve, mark the cards to take / to drop. GameUi index found by shape:
     // W[0][0][1][0] = R; R[0][0][1][1][1] = army cards (1..8), R[1][1][1] = reserve cards (0..n).
+    // An allied army (live 2026-12-23: "Althea's Army", after a story quest) adds R[0][1][0][1][1]
+    // (another 8 slots) without moving the player's army; it is not read here.
     // Card portrait = card[0]; portrait+0x2D8 = {TroopTypes row*, ..., +0x10 count} (same as battle cards).
     public sealed partial class Atlas
     {
@@ -159,13 +161,16 @@ namespace Atlas
             public IntPtr Address;
             public ConqTroop T;
             public int Count;
-            public bool InArmy;
+            public int Army;                        // 0 = reserve, 1 = your army, 2 = allied army
+            public bool InArmy => Army == 1;
         }
 
         private int teamWindowIndex = -1;
         private long teamNextPoll, teamNextFind;
-        private List<TeamCard> teamCards;          // army first, then reserve; last seen (kept when closed)
-        private int teamArmyCount;
+        private List<TeamCard> teamCards;          // your army, allied army, then reserve; last seen (kept when closed)
+        private int teamArmyCount, teamAllyCount;
+        private bool teamHasAlly;                  // the window shows an allied army (story quest, e.g. Althea)
+        private ConqTeamResult teamAllyResult;     // under teamLock; Members are teamCards indices
         private IntPtr teamReserveView;            // reserve scroll viewport (clip rect)
         private IntPtr teamArmyPanel;
         private bool teamWindowVisible;
@@ -200,9 +205,17 @@ namespace Atlas
             if (ac.Length < 1 || ac.Length > TeamSize)
                 return false;
             depth = 3;
-            // Any army slot with a known troop (slots the player emptied carry none).
+            // Any card with a known troop. Army slots the player emptied carry none, and the army
+            // can be fully empty (all troops in reserve), so the reserve list counts too.
             for (int i = 0; i < ac.Length; i++)
                 if (TeamReadCard(ac.GetChildAddress(i), true) != null)
+                {
+                    depth = 4;
+                    return true;
+                }
+            var rc = Read<UiElement>(reserveCards);
+            for (int i = 0; i < rc.Length && i < 8; i++)
+                if (TeamReadCard(rc.GetChildAddress(i), false) != null)
                 {
                     depth = 4;
                     return true;
@@ -241,8 +254,11 @@ namespace Atlas
             return size.X > 4f && size.Y > 4f && !float.IsNaN(pos.X) && !float.IsNaN(pos.Y);
         }
 
-        private TeamCard TeamReadCard(IntPtr cardAddr, bool inArmy)
+        private TeamCard TeamReadCard(IntPtr cardAddr, bool inArmy) => TeamReadCard(cardAddr, inArmy ? 1 : 0);
+
+        private TeamCard TeamReadCard(IntPtr cardAddr, int army)
         {
+            bool inArmy = army != 0;
             if (cardAddr == IntPtr.Zero)
                 return null;
             var portrait = Read<UiElement>(cardAddr).GetChildAddress(0);
@@ -260,7 +276,7 @@ namespace Atlas
                 ConqNoteUnknownId(id, inArmy ? "army-card" : "reserve-card");
                 return null;
             }
-            return new TeamCard { Address = cardAddr, T = t, Count = count, InArmy = inArmy };
+            return new TeamCard { Address = cardAddr, T = t, Count = count, Army = army };
         }
 
         // Polls the army window twice a second (window search: once a second while not found).
@@ -339,6 +355,24 @@ namespace Atlas
                 if (TeamReadCard(ac.GetChildAddress(i), true) is { } c)
                     cards.Add(c);
             int armyCount = cards.Count;
+
+            // Allied army (R[0][1], shown after a story quest): its 8 slots fill from the same reserve.
+            var r0 = ConqWalk(w, 0, 0, 1, 0, 0);
+            var allyBlock = ConqWalk(r0, 1);
+            var allyCards = ConqWalk(allyBlock, 0, 1, 1);
+            bool hasAlly = allyBlock != IntPtr.Zero && Read<UiElement>(allyBlock).IsVisible
+                && allyCards != IntPtr.Zero && Read<UiElement>(allyCards).Length is >= 1 and <= TeamSize;
+            int allyLen = 0;
+            if (hasAlly)
+            {
+                var alc = Read<UiElement>(allyCards);
+                allyLen = alc.Length;
+                for (int i = 0; i < alc.Length; i++)
+                    if (TeamReadCard(alc.GetChildAddress(i), 2) is { } c)
+                        cards.Add(c);
+            }
+            int allyCount = cards.Count - armyCount;
+
             var rc = Read<UiElement>(reserveCards);
             for (int i = 0; i < rc.Length && i < 200; i++)
                 if (TeamReadCard(rc.GetChildAddress(i), false) is { } c)
@@ -346,14 +380,17 @@ namespace Atlas
 
             teamDiagFail = null;
             teamDiagCards = string.Format(CultureInfo.InvariantCulture,
-                "window GameUi[{0}]; army cards read {1}/{2}, reserve cards read {3}/{4}",
-                teamWindowIndex, armyCount, ac.Length, cards.Count - armyCount, rc.Length);
+                "window GameUi[{0}]; army cards read {1}/{2}, allied {3}/{4}, reserve cards read {5}/{6}",
+                teamWindowIndex, armyCount, ac.Length, allyCount, hasAlly ? allyLen.ToString(CultureInfo.InvariantCulture) : "-",
+                cards.Count - armyCount - allyCount, rc.Length);
             teamCards = cards;
             teamArmyCount = armyCount;
+            teamAllyCount = allyCount;
+            teamHasAlly = hasAlly;
             teamReserveView = reserveView;
             teamArmyPanel = ConqWalk(w, 0, 0, 1, 0, 0);
             teamWindowVisible = true;
-            teamPoolSig = string.Join(",", cards.Select(c => (c.InArmy ? "a" : "r") + c.T.Row + ":" + c.Count));
+            teamPoolSig = (hasAlly ? "A|" : "") + string.Join(",", cards.Select(c => c.Army + "" + c.T.Row + ":" + c.Count));
         }
 
         // Starts the background search when the pool or the open recruit offers change.
@@ -377,6 +414,8 @@ namespace Atlas
             var ct = teamCts.Token;
             var pool = cards.Select(c => new ConqRosterStack { T = c.T, Count = c.Count }).ToArray();
             int armyCount = teamArmyCount;
+            int allyCount = teamAllyCount;
+            bool hasAlly = teamHasAlly;
             Task.Run(() =>
             {
                 try
@@ -384,9 +423,13 @@ namespace Atlas
                     var r = ConqTeamBuilder.Build(pool, armyCount, TeamSize, offers, ct);
                     if (ct.IsCancellationRequested)
                         return;
+                    var ra = hasAlly ? BuildAllyTeam(pool, r, armyCount, allyCount, ct) : null;
+                    if (ct.IsCancellationRequested)
+                        return;
                     lock (teamLock)
                     {
                         teamResult = r;
+                        teamAllyResult = ra;
                         teamResultSig = sig;
                     }
                 }
@@ -398,10 +441,39 @@ namespace Atlas
             }, ct);
         }
 
+        // Allied army: the best TeamSize stacks out of what your recommended army leaves (same reserve).
+        // pool order = your army [0, armyCount), allied army [armyCount, armyCount + allyCount), reserve.
+        // Members are mapped back to pool (= teamCards) indices; current value = the allied army as it is.
+        private static ConqTeamResult BuildAllyTeam(ConqRosterStack[] pool, ConqTeamResult mine, int armyCount, int allyCount, CancellationToken ct)
+        {
+            var taken = new HashSet<int>(mine.Members);
+            var allyNow = Enumerable.Range(armyCount, allyCount).ToList();
+            // Allied cards your army doesn't take go first (Build treats the leading entries as "current").
+            var map = allyNow.Where(i => !taken.Contains(i))
+                .Concat(Enumerable.Range(0, pool.Length).Where(i => !taken.Contains(i) && (i < armyCount || i >= armyCount + allyCount)))
+                .ToArray();
+            if (map.Length == 0)
+                return null;
+            var sub = map.Select(i => pool[i]).ToArray();
+            int lead = allyNow.Count(i => !taken.Contains(i));
+            var ra = ConqTeamBuilder.Build(sub, lead, TeamSize, Array.Empty<(ConqTroop, int)>(), ct);
+            ra.Members = ra.Members.Select(k => map[k]).ToArray();
+            int cols = ConqTuning.TeamCols;
+            ra.CurrentValue = allyNow.Count > 0 ? ConqTeamBuilder.BestLayout(allyNow.Select(i => pool[i]).ToArray(), cols, out _) : 0;
+            ra.CurrentPower = allyNow.Sum(i => pool[i].TotalPower);
+            return ra;
+        }
+
         private ConqTeamResult TeamCurrentResult()
         {
             lock (teamLock)
                 return teamResult != null && teamResultSig == teamJobSig ? teamResult : null;
+        }
+
+        private ConqTeamResult TeamAllyResult()
+        {
+            lock (teamLock)
+                return teamResult != null && teamResultSig == teamJobSig ? teamAllyResult : null;
         }
 
         // Called early in DrawUIInner, independent of the atlas.
@@ -429,47 +501,59 @@ namespace Atlas
         private static readonly Vector4 TeamTakeColor = new(0.30f, 0.85f, 0.35f, 1f);
         private static readonly Vector4 TeamDropColor = new(0.90f, 0.30f, 0.30f, 1f);
 
+        private static readonly Vector4 TeamAllyColor = new(0.35f, 0.70f, 1.00f, 1f);
+
         private void DrawTeamMarks()
         {
             var r = TeamCurrentResult();
             var cards = teamCards;
             if (r == null || cards == null)
                 return;
+            var ra = teamHasAlly ? TeamAllyResult() : null;
             frameBaseCache.Clear();
             parentOffsetCache.Clear();
             var fg = ImGui.GetForegroundDrawList();
-            var inTeam = new HashSet<int>(r.Members);
+            // Target army per card: 1 = yours, 2 = allied, 0 = reserve.
+            var target = new int[cards.Count];
+            foreach (int i in r.Members) if (i >= 0 && i < target.Length) target[i] = 1;
+            if (ra != null)
+                foreach (int i in ra.Members) if (i >= 0 && i < target.Length && target[i] == 0) target[i] = 2;
             bool clip = TeamElementRect(teamReserveView, out var vPos, out var vSize);
             var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
-            int takeNo = 0, dropNo = 0;
-            var takeText = new List<string>();
+            var takeNo = new int[3];
+            var dropNo = new int[3];
+            var takeText = new[] { new List<string>(), new List<string>(), new List<string>() };
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i];
-                bool keep = inTeam.Contains(i);
-                if (c.InArmy == keep)
-                    continue;   // army card staying / reserve card staying out: no mark
-                int no = keep ? ++takeNo : 0;
-                if (!keep)
-                    dropNo++;
+                int tgt = target[i];
+                // Allied recommendation not ready / no ally: leave allied cards unmarked.
+                if (c.Army == 2 && ra == null)
+                    continue;
+                if (c.Army == tgt)
+                    continue;   // card already where it belongs: no mark
+                bool take = tgt != 0;
+                int no = take ? ++takeNo[tgt] : 0;
+                if (!take)
+                    dropNo[c.Army]++;
                 string where = string.Empty;
                 bool visible = TeamElementRect(c.Address, out var pos, out var size);
-                if (visible && !c.InArmy && clip)
+                if (visible && c.Army == 0 && clip)
                 {
                     float cy = pos.Y + size.Y * 0.5f;
                     if (cy < vPos.Y) { visible = false; where = " (" + this.L("atlas.team_scroll_up", "scroll up") + ")"; }
                     else if (cy > vPos.Y + vSize.Y) { visible = false; where = " (" + this.L("atlas.team_scroll_down", "scroll down") + ")"; }
                 }
-                if (keep)
-                    takeText.Add(no.ToString(CultureInfo.InvariantCulture) + ". " + RecruitTroopName(c.T) + " ×"
+                if (take)
+                    takeText[tgt].Add(no.ToString(CultureInfo.InvariantCulture) + ". " + RecruitTroopName(c.T) + " ×"
                         + c.Count.ToString("#,0", nfi) + where);
                 if (!visible)
                     continue;
-                var col = keep ? TeamTakeColor : TeamDropColor;
+                var col = !take ? TeamDropColor : tgt == 2 ? TeamAllyColor : TeamTakeColor;
                 fg.AddRect(pos, pos + size, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.8f)), 3f, ImDrawFlags.None, 5f);
                 fg.AddRect(pos, pos + size, ImGui.GetColorU32(col), 3f, ImDrawFlags.None, 3f);
                 var center = pos + new Vector2(size.X - 12f, 12f);
-                if (keep)
+                if (take)
                     DrawConqBadge(fg, center, no, col, false);
                 else
                 {
@@ -480,32 +564,43 @@ namespace Atlas
                 }
             }
 
-            // Summary under the army panel: power and team value now -> recommended, and what to take.
+            // Summary under the army panel(s): power and team value now -> recommended, and what to take.
             if (!TeamElementRect(teamArmyPanel, out var ap, out var asz))
                 return;
-            var lines = new List<string>();
-            if (takeNo == 0 && dropNo == 0)
-                lines.Add(this.L("atlas.team_best", "Army is already the best composition"));
-            else
+            var lines = new List<(string Text, uint Color)>();
+            bool allBest = true;
+            void Section(string header, ConqTeamResult res, int army, Vector4 takeCol)
             {
-                double pct = r.CurrentValue > 0 ? (r.Value / r.CurrentValue - 1.0) * 100.0 : 0;
-                lines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: {1} -> {2}   {3}: +{4:0}%",
-                    this.L("atlas.team_power", "Power"), r.CurrentPower.ToString("#,0", nfi), r.Power.ToString("#,0", nfi),
-                    this.L("atlas.team_value", "Team strength"), pct));
-                if (takeText.Count > 0)
-                    lines.Add(this.L("atlas.team_take", "Take from reserve") + ": " + string.Join(", ", takeText));
+                if (header != null)
+                    lines.Add((header, ImGui.GetColorU32(takeCol)));
+                if (takeNo[army] == 0 && dropNo[army] == 0)
+                {
+                    lines.Add((this.L("atlas.team_best", "Army is already the best composition"), 0xFFFFFFFFu));
+                    return;
+                }
+                allBest = false;
+                double pct = res.CurrentValue > 0 ? (res.Value / res.CurrentValue - 1.0) * 100.0 : 0;
+                lines.Add((string.Format(CultureInfo.InvariantCulture, "{0}: {1} -> {2}   {3}: +{4:0}%",
+                    this.L("atlas.team_power", "Power"), res.CurrentPower.ToString("#,0", nfi), res.Power.ToString("#,0", nfi),
+                    this.L("atlas.team_value", "Team strength"), pct), 0xFFFFFFFFu));
+                if (takeText[army].Count > 0)
+                    lines.Add((this.L("atlas.team_take", "Take from reserve") + ": " + string.Join(", ", takeText[army]), ImGui.GetColorU32(takeCol)));
             }
+            bool showAlly = ra != null;
+            Section(showAlly ? this.L("atlas.team_yours", "Your army") : null, r, 1, TeamTakeColor);
+            if (showAlly)
+                Section(this.L("atlas.team_ally", "Allied army"), ra, 2, TeamAllyColor);
             float lh = ImGui.GetTextLineHeightWithSpacing();
             float w = 0;
             foreach (var l in lines)
-                w = MathF.Max(w, ImGui.CalcTextSize(l).X);
+                w = MathF.Max(w, ImGui.CalcTextSize(l.Text).X);
             var tp = new Vector2(ap.X + 6f, ap.Y + asz.Y + 6f);
             var box1 = tp + new Vector2(w, lh * lines.Count - (lh - ImGui.GetTextLineHeight()));
             fg.AddRectFilled(tp - new Vector2(8f, 4f), box1 + new Vector2(8f, 4f), ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.06f, 0.92f)), 5f);
             fg.AddRect(tp - new Vector2(8f, 4f), box1 + new Vector2(8f, 4f),
-                ImGui.GetColorU32(takeNo == 0 && dropNo == 0 ? TeamTakeColor : new Vector4(1f, 0.8f, 0.3f, 1f)), 5f);
+                ImGui.GetColorU32(allBest ? TeamTakeColor : new Vector4(1f, 0.8f, 0.3f, 1f)), 5f);
             for (int k = 0; k < lines.Count; k++)
-                fg.AddText(tp + new Vector2(0f, lh * k), k == 1 ? ImGui.GetColorU32(TeamTakeColor) : 0xFFFFFFFFu, lines[k]);
+                fg.AddText(tp + new Vector2(0f, lh * k), lines[k].Color, lines[k].Text);
         }
 
         // Recruit table support: gain of an open outpost's offer for the recommended team (null = none/unknown).

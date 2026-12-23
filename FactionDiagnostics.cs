@@ -40,7 +40,16 @@ namespace Atlas
         {
             diagAtlasGate = exitReason;
             diagAtlasGateTicks = Stopwatch.GetTimestamp();
+            // The last exit seen while the game was in front: alt-tabbing to report a problem
+            // otherwise overwrites the reason with "not in foreground".
+            if (exitReason != "game window not in foreground")
+                diagAtlasGateFg = exitReason;
         }
+
+        private string diagAtlasGateFg;
+        private IntPtr diagAtlasPanelAddr;     // what GetAtlasPanelAddress resolved last frame
+        private uint diagAtlasPanelFlags;
+        private string diagLastException;      // last exception out of DrawUI (see Atlas.DrawUI)
 
         private static string Snip(string s)
         {
@@ -176,7 +185,7 @@ namespace Atlas
                 if (b.ParentPtr != IntPtr.Zero)
                 {
                     var p = Read<UiElement>(b.ParentPtr);
-                    for (int i = 0, n = Math.Min(p.Length, 30000); i < n; i++)
+                    for (int i = 0, n = Math.Min(p.Length, 100000); i < n; i++)
                         if (p.GetChildAddress(i) == cur)
                         {
                             idx = i;
@@ -239,7 +248,7 @@ namespace Atlas
         private static int DiagCountAtlasNodes(IntPtr containerAddr)
         {
             var container = Read<UiElement>(containerAddr);
-            int n = Math.Min(container.Length, 30000), count = 0;
+            int n = Math.Min(container.Length, 100000), count = 0;
             for (int i = 0; i < n; i++)
             {
                 var c = container.GetChildAddress(i);
@@ -323,7 +332,7 @@ namespace Atlas
                 visited++;
                 var el = Read<UiElement>(addr);
                 int n = el.Length;
-                if (n <= 0 || n > 30000)
+                if (n <= 0 || n > 100000)
                     continue;
                 int nodes = depth > 0 ? DiagCountAtlasNodes(addr) : 0;
                 if (nodes >= DiagMinAtlasNodes)
@@ -502,7 +511,7 @@ namespace Atlas
             }
             else
             {
-                Diag(cards.Count > 0 ? DiagLevel.Ok : DiagLevel.Fail, $"pool: {teamArmyCount} army + {cards.Count - teamArmyCount} reserve stacks (last seen)");
+                Diag(cards.Count > 0 ? DiagLevel.Ok : DiagLevel.Fail, $"pool: {teamArmyCount} army + {(teamHasAlly ? teamAllyCount + " allied + " : "")}{cards.Count - teamArmyCount - teamAllyCount} reserve stacks (last seen)");
                 var r = TeamCurrentResult();
                 if (r != null)
                     Diag(DiagLevel.Ok, string.Format(CultureInfo.InvariantCulture,

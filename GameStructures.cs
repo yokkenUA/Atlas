@@ -15,7 +15,10 @@ namespace Atlas
         [FieldOffset(0x000)] public UiElementBaseOffset UiElementBase;
 
         private static readonly Func<uint, bool> IsVisibleBit = UiElementBaseFuncs.IsVisibleChecker;
-        private const int MaxChildren = 10000;
+        // Sanity cap only. The atlas node list passed 10000 children on a well-explored atlas
+        // (10927 live, 2026-12-23): with the old 10000 cap it read as EMPTY, the panel walk fell
+        // through to a hidden sibling and the whole overlay went blank. Matches DrawUI's 100000 (user call).
+        private const int MaxChildren = 100000;
 
         private static int CountFromSnapshot(in StdVector vector)
         {

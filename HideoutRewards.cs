@@ -21,8 +21,8 @@ namespace Atlas
     public sealed partial class Atlas
     {
         private const string PlayerHideoutMapId = "PlayerAtlasHideout";
-        private const int HideoutOwnerOffset = 0x3D8;      // 1.0: 0x3B0 -> 0x3D8
-        private const int HideoutRewardRowOffset = 0x3F8;  // 1.0: 0x3D0 -> 0x3F8 (row fields +0x08/+0x1E: live-check)
+        private const int HideoutOwnerOffset = 0x3E0;      // 1.0.1: 0x3D8 -> 0x3E0; // 1.0: 0x3B0 -> 0x3D8
+        private const int HideoutRewardRowOffset = 0x400;  // 1.0.1: 0x3F8 -> 0x400; // 1.0: 0x3D0 -> 0x3F8 (row fields +0x08/+0x1E: live-check)
         private const int HideoutRewardKeyOffset = 0x08;
         private const int HideoutRewardNameOffset = 0x1E;
 
@@ -44,24 +44,83 @@ namespace Atlas
 
         // 1.0c hideout bug (player report, not verified by us): a hideout reward placed on one of the
         // maps added in the 1.0.3c patch (maps.json tag "1.0c_ho_bug") is never granted when that map
-        // is completed. Interim warning until the placement UI is mapped: such maps next to a
-        // not-completed player hideout get a red outline + a hover-card line, and the hideout window
-        // shows how many of them each hideout has around it.
+        // is completed. On the plain atlas such maps next to a not-completed player hideout are
+        // flagged; in the reward-placement mode every eligible one is. Flagged maps get a red outline
+        // and a red "BUGGED" pill, and the hideout window shows how many each hideout has around it.
         private const string HideoutBugTag = "1.0c_ho_bug";
         private static readonly Vector4 HideoutBugColor = new(1f, 0.2f, 0.15f, 1f);
         private readonly HashSet<IntPtr> hoBugNodes = new();
         private readonly Dictionary<StdTuple2D<int>, int> hoBugByHideout = new(GridEq);
         private int hoBugStamp = -1;
         private IntPtr hoBugPanel;
+        private IntPtr hoBugPickBegin, hoBugPickEnd;
+
+        // Hideout-reward placement mode (live 2026-12-23): the atlas panel byte after the ritual
+        // line (+0x687) / single-pick (+0x688) flags is 1 while the player picks the map for a
+        // hideout reward, 0 on the plain atlas. In that mode the panel's pending grid vector
+        // (+0x698, the ritual line's valid-start set) holds every map the reward may go on — any
+        // revealed, not completed map, not only the hideout's neighbours (729 entries live).
+        private const int PanelHideoutPickModeOffset = 0x6D9; // 1.0.1: 0x689 -> 0x6D9
+
+        // The click (AtlasPanel_onNodeClick_pickModes, packet 0x311 {grid}) leaves the spread to the
+        // server: it modifies the clicked map plus more maps reached through the graph ("3 to 5
+        // Maps" for every EndgamePlayerHideoutApplyMods row; 5 in the one observed case, depth 2,
+        // fogged maps included) and the reward needs ALL of them completed. So the pick to make is
+        // the clickable map whose surroundings hold the most well-rated maps.
+        // Hops scored around a pick: 1 = the pick + its direct neighbours, i.e. a "3 maps" spread
+        // (the minimum of 3..5) that stays next to the click — user call, 2026-12-23.
+        private const int HideoutPickRadius = 1;
+        private const int HideoutShowRadius = 3;          // hops of surroundings shown around each shown pick
+        private const int HideoutGoodRating = 3;          // rating 0..3 counts as a good map (0 best, 10 worst)
+        private static readonly Vector4 HideoutPickColor = new(0.3f, 1f, 0.4f, 1f);
+        private bool hoPickActive;                        // placement mode with a best pick found
+        private IntPtr hoPickClick;                       // the map to click
+        private readonly HashSet<IntPtr> hoPickCluster = new();   // the pick + its scored surroundings
+        private int hoPickGood;                           // good maps in the cluster
+        private float hoPickAvg;                          // mean rating of the cluster's rated maps
+        // Every clickable pick -> good maps around it (the "all variants" view); counts for the summary.
+        private readonly Dictionary<IntPtr, int> hoPickScores = new();
+        private int hoPickEligible, hoPickClickable;
+        private string hoPickBestName;
+
+        // One byte per frame: is the atlas in the hideout-reward placement mode?
+        private static bool IsHideoutPickMode(IntPtr atlasPanelAddr) =>
+            Read<byte>(IntPtr.Add(atlasPanelAddr, PanelHideoutPickModeOffset)) == 1;
 
         private void RebuildHideoutBugNodes(IntPtr atlasPanelAddr)
         {
-            if (hoBugStamp == nodeCacheStamp && hoBugPanel == atlasPanelAddr)
+            // Pick mode is checked every frame (one byte + the vector's two pointers); the rebuild
+            // itself runs only when the mode, the eligible set or the node cache changes.
+            IntPtr pickBegin = IntPtr.Zero, pickEnd = IntPtr.Zero;
+            if (IsHideoutPickMode(atlasPanelAddr))
+            {
+                var vec = Read<StdVector>(IntPtr.Add(atlasPanelAddr, PanelPendingVecOffset));
+                pickBegin = vec.First;
+                pickEnd = vec.Last;
+            }
+            if (hoBugStamp == nodeCacheStamp && hoBugPanel == atlasPanelAddr
+                && hoBugPickBegin == pickBegin && hoBugPickEnd == pickEnd)
                 return;
             hoBugStamp = nodeCacheStamp;
             hoBugPanel = atlasPanelAddr;
+            hoBugPickBegin = pickBegin;
+            hoBugPickEnd = pickEnd;
             hoBugNodes.Clear();
             hoBugByHideout.Clear();
+            hoPickActive = false;
+            hoPickClick = IntPtr.Zero;
+            hoPickCluster.Clear();
+            hoPickScores.Clear();
+            hoPickEligible = hoPickClickable = 0;
+            hoPickBestName = null;
+
+            // Placement mode: find the best pick; its cluster is all the atlas shows.
+            var eligible = ReadPickGrids(pickBegin, pickEnd);
+            if (eligible != null)
+            {
+                this.BuildHideoutPick(atlasPanelAddr, eligible);
+                return;
+            }
 
             Dictionary<StdTuple2D<int>, int> byGrid = null;
             Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> graph = null;
@@ -94,6 +153,232 @@ namespace Atlas
                 if (count > 0)
                     hoBugByHideout[hn.GridPosition] = count;
             }
+        }
+
+        // Scores every clickable pick by the maps within HideoutPickRadius hops of it over the
+        // graph restricted to eligible maps (the spread only lands on maps the reward may modify,
+        // fogged ones included): most good maps (rating <= HideoutGoodRating) first, then the lower
+        // mean rating. Clickable = eligible and accessible now: the eligible set also holds fogged
+        // maps, which the game lists but the player cannot click. 1.0c-bugged maps are never the pick and
+        // never count as good.
+        private void BuildHideoutPick(IntPtr atlasPanelAddr, HashSet<StdTuple2D<int>> eligible)
+        {
+            var byGrid = new Dictionary<StdTuple2D<int>, int>(nodeCache.Count, GridEq);
+            for (int i = 0; i < nodeCache.Count; i++)
+                byGrid[nodeCache[i].GridPosition] = i;
+
+            // Undirected adjacency: the connection lists aren't guaranteed to be symmetric.
+            var graph = GetConnectionGraph(atlasPanelAddr);
+            var adj = new Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>>(GridEq);
+            void Link(StdTuple2D<int> a, StdTuple2D<int> b)
+            {
+                if (!adj.TryGetValue(a, out var l))
+                    adj[a] = l = new List<StdTuple2D<int>>(6);
+                if (!l.Contains(b, GridEq))
+                    l.Add(b);
+            }
+            foreach (var kv in graph)
+            {
+                if (!eligible.Contains(kv.Key))
+                    continue;
+                foreach (var b in kv.Value)
+                {
+                    if (!eligible.Contains(b))
+                        continue;
+                    Link(kv.Key, b);
+                    Link(b, kv.Key);
+                }
+            }
+
+            bool IsBugged(in NodeData nd) => nd.MapInfo?.HasTag(HideoutBugTag) ?? false;
+            hoPickEligible = eligible.Count;
+
+            int bestGood = -1;
+            float bestAvg = float.MaxValue;
+            StdTuple2D<int> bestGrid = default;
+            List<StdTuple2D<int>> bestSet = null;
+            var seen = new HashSet<StdTuple2D<int>>(GridEq);
+            var layer = new List<StdTuple2D<int>>();
+            var next = new List<StdTuple2D<int>>();
+            foreach (var g in eligible)
+            {
+                if (!byGrid.TryGetValue(g, out int ci))
+                    continue;
+                var cn = nodeCache[ci];
+                if (cn.State == AtlasNodeState.CompletedBase || IsBugged(in cn))
+                    continue;
+                // Only maps the player can run now: the widget IsVisible bit is NOT a fog test here
+                // (live 2026-12-23: a fogged Rustbowl kept it set and became the "best" pick).
+                if (cn.State != AtlasNodeState.AccessibleNow)
+                    continue;
+                hoPickClickable++;
+
+                seen.Clear();
+                layer.Clear();
+                seen.Add(g);
+                layer.Add(g);
+                for (int d = 0; d < HideoutPickRadius && layer.Count > 0; d++)
+                {
+                    next.Clear();
+                    foreach (var x in layer)
+                        if (adj.TryGetValue(x, out var nb))
+                            foreach (var y in nb)
+                                if (seen.Add(y))
+                                    next.Add(y);
+                    (layer, next) = (next, layer);
+                }
+
+                int good = 0, rated = 0, sum = 0;
+                foreach (var x in seen)
+                {
+                    if (!byGrid.TryGetValue(x, out int k))
+                        continue;
+                    var n = nodeCache[k];
+                    if (n.Rating < 0)
+                        continue;
+                    rated++;
+                    sum += n.Rating;
+                    if (n.Rating <= HideoutGoodRating && !IsBugged(in n))
+                        good++;
+                }
+                float avg = rated > 0 ? (float)sum / rated : float.MaxValue;
+                hoPickScores[cn.Address] = good;
+                if (good > bestGood || (good == bestGood && avg < bestAvg))
+                {
+                    bestGood = good;
+                    bestAvg = avg;
+                    bestGrid = g;
+                    bestSet = new List<StdTuple2D<int>>(seen);
+                }
+            }
+
+            if (bestSet == null)
+                return;
+            hoPickActive = true;
+            hoPickGood = bestGood;
+            hoPickAvg = bestAvg;
+            hoPickClick = nodeCache[byGrid[bestGrid]].Address;
+            hoPickBestName = nodeCache[byGrid[bestGrid]].MapName;
+            // Only the top two scores stay on the atlas (best = green, one below = yellow-green);
+            // every other map label is hidden in this mode.
+            // ...plus every map within HideoutShowRadius hops of each of them (over the same
+            // eligible-map graph the spread walks), so the surroundings can be judged by eye.
+            var gridOf = new Dictionary<IntPtr, StdTuple2D<int>>();
+            for (int i = 0; i < nodeCache.Count; i++)
+                gridOf[nodeCache[i].Address] = nodeCache[i].GridPosition;
+            foreach (var kv in hoPickScores)
+            {
+                if (kv.Value <= 0 || kv.Value < bestGood - 1 || !gridOf.TryGetValue(kv.Key, out var start))
+                    continue;
+                hoPickCluster.Add(kv.Key);
+                seen.Clear();
+                layer.Clear();
+                seen.Add(start);
+                layer.Add(start);
+                for (int d = 0; d < HideoutShowRadius && layer.Count > 0; d++)
+                {
+                    next.Clear();
+                    foreach (var x in layer)
+                        if (adj.TryGetValue(x, out var nb))
+                            foreach (var y in nb)
+                                if (seen.Add(y))
+                                {
+                                    next.Add(y);
+                                    if (byGrid.TryGetValue(y, out int k))
+                                    {
+                                        var n = nodeCache[k];
+                                        hoPickCluster.Add(n.Address);
+                                        if (IsBugged(in n))
+                                            hoBugNodes.Add(n.Address);
+                                    }
+                                }
+                    (layer, next) = (next, layer);
+                }
+            }
+            foreach (var x in bestSet)
+            {
+                if (!byGrid.TryGetValue(x, out int k))
+                    continue;
+                var n = nodeCache[k];
+                hoPickCluster.Add(n.Address);
+                if (IsBugged(in n))
+                    hoBugNodes.Add(n.Address);
+            }
+        }
+
+        // Green "CLICK · good N" pill + outline on the best pick.
+        private void DrawHideoutPickMark(ImDrawListPtr drawList, Vector2 bgPos, Vector2 bgSize, float uiScale)
+        {
+            float th = MathF.Max(2f, 3f * uiScale);
+            var off = new Vector2(th * 1.5f, th * 1.5f);
+            drawList.AddRect(bgPos - off, bgPos + bgSize + off, ImGuiHelper.Color(HideoutPickColor),
+                3f * uiScale + th * 1.5f, ImDrawFlags.RoundCornersAll, th);
+            string text = this.LF("atlas.hideout_pick", "CLICK · {0} good maps around", hoPickGood);
+            var ts = ImGui.CalcTextSize(text);
+            var pad = new Vector2(5f * uiScale, 1f * uiScale);
+            var size = ts + pad * 2f;
+            var pos = new Vector2(bgPos.X + (bgSize.X - size.X) * 0.5f, bgPos.Y - size.Y - 3f * uiScale - off.Y);
+            drawList.AddRectFilled(pos, pos + size, ImGuiHelper.Color(HideoutPickColor), MathF.Min(size.Y * 0.5f, 7f * uiScale));
+            drawList.AddText(pos + pad, 0xFF000000u, text);
+        }
+
+        // Score pill above a non-best pick: good maps around it. Green for the best score, yellow-green
+        // one below it, grey for the rest.
+        private void DrawHideoutPickScore(ImDrawListPtr drawList, Vector2 bgPos, Vector2 bgSize, float uiScale, int good)
+        {
+            var col = good >= hoPickGood ? HideoutPickColor : new Vector4(0.8f, 0.9f, 0.3f, 1f);
+            string text = this.LF("atlas.hideout_pick_alt", "pick · {0} good around", good);
+            var ts = ImGui.CalcTextSize(text);
+            var pad = new Vector2(5f * uiScale, 1f * uiScale);
+            var size = ts + pad * 2f;
+            var pos = new Vector2(bgPos.X + (bgSize.X - size.X) * 0.5f, bgPos.Y - size.Y - 3f * uiScale);
+            drawList.AddRectFilled(pos, pos + size, ImGuiHelper.Color(col), MathF.Min(size.Y * 0.5f, 7f * uiScale));
+            drawList.AddText(pos + pad, 0xFF000000u, text);
+        }
+
+        // One summary line at the atlas panel's top-left while placing a hideout reward, so an empty
+        // result is visibly empty (and says which step found nothing).
+        private void DrawHideoutPickSummary(ImDrawListPtr drawList, in RectangleF panelRect, float uiScale)
+        {
+            string text = hoPickActive
+                ? this.LF("atlas.hideout_pick_summary", "Hideout reward: {0} eligible, {1} clickable. Best: {2} ({3} good maps around)",
+                    hoPickEligible, hoPickClickable, hoPickBestName ?? "?", hoPickGood)
+                : this.LF("atlas.hideout_pick_none", "Hideout reward: {0} eligible, {1} clickable, no pick found", hoPickEligible, hoPickClickable);
+            var pos = new Vector2(panelRect.X + 20f * uiScale, panelRect.Y + 60f * uiScale);
+            var ts = ImGui.CalcTextSize(text);
+            var pad = new Vector2(6f * uiScale, 3f * uiScale);
+            drawList.AddRectFilled(pos - pad, pos + ts + pad, 0xCC000000u, 4f * uiScale);
+            drawList.AddText(pos, ImGuiHelper.Color(HideoutPickColor), text);
+        }
+
+        // The placement mode's eligible grids as a set; null when not in that mode or unreadable.
+        private HashSet<StdTuple2D<int>> ReadPickGrids(IntPtr begin, IntPtr end)
+        {
+            if (begin == IntPtr.Zero || end == IntPtr.Zero)
+                return null;
+            long bytes = end.ToInt64() - begin.ToInt64();
+            if (bytes <= 0 || bytes % 8 != 0 || bytes > 8 * 16384)
+                return null;
+            EnsureProcessHandle();
+            var buf = new byte[bytes];
+            if (!ProcessMemoryUtilities.Managed.NativeWrapper.ReadProcessMemoryArray(Handle, begin, buf))
+                return null;
+            var set = new HashSet<StdTuple2D<int>>((int)(bytes / 8), GridEq);
+            for (int o = 0; o < bytes; o += 8)
+                set.Add(new StdTuple2D<int> { X = BitConverter.ToInt32(buf, o), Y = BitConverter.ToInt32(buf, o + 4) });
+            return set;
+        }
+
+        // Red "BUGGED" pill centred above a flagged map's label.
+        private void DrawHideoutBugPill(ImDrawListPtr drawList, Vector2 bgPos, Vector2 bgSize, float uiScale)
+        {
+            string text = this.L("atlas.hideout_bugged", "BUGGED");
+            var ts = ImGui.CalcTextSize(text);
+            var pad = new Vector2(5f * uiScale, 1f * uiScale);
+            var size = ts + pad * 2f;
+            var pos = new Vector2(bgPos.X + (bgSize.X - size.X) * 0.5f, bgPos.Y - size.Y - 3f * uiScale);
+            drawList.AddRectFilled(pos, pos + size, ImGuiHelper.Color(HideoutBugColor), MathF.Min(size.Y * 0.5f, 7f * uiScale));
+            drawList.AddText(pos + pad, 0xFFFFFFFFu, text);
         }
 
         // Runs on the node-cache interval. Only the (few) hideout nodes are read; the BFS for the

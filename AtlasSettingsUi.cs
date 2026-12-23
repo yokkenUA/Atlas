@@ -48,6 +48,16 @@
             "Tight Pockets", "Scattered Essences", "Indomitable Essence", "War Supplies",
         };
 
+        // Conquerors of Wraeclast content without a faction prefix (EndgameMapContent ConquerorsGeneric* /
+        // ConquerorsSpecialVampire*). The ones already curated above (Expert Armies, Risen Sanguar,
+        // Romira's Devoted, Sanguine Stashes, Domain of …) keep their section.
+        private static readonly string[] FactionContent =
+        {
+            "Well Provisioned Army", "Envigorating Combat", "Advanced Tutelage", "Energized Military",
+            "Battle Buddies", "Extra Technique", "Fortified Field",
+            "Lattices of Blood", "Blood Soaked Stones", "Crimson Wildwood",
+        };
+
         private static readonly string[] FactionPrefixes = { "Ezomyte ", "Karui ", "Maraketh ", "Bloodbound ", "Sovereignty " };
 
         private enum FindSection { League, Bosses, Loot, Factions, Precursor, Other }
@@ -70,6 +80,8 @@
             if (Array.IndexOf(BossContent, content) >= 0 || content.StartsWith("Domain of ", StringComparison.Ordinal))
                 return FindSection.Bosses;
             if (Array.IndexOf(LootContent, content) >= 0) return FindSection.Loot;
+            if (CoWAreaIds.ContainsValue(content) || Array.IndexOf(FactionContent, content) >= 0)
+                return FindSection.Factions;
             foreach (var p in FactionPrefixes)
                 if (content.StartsWith(p, StringComparison.Ordinal))
                     return FindSection.Factions;
@@ -360,6 +372,11 @@
             if (FindCurated.TryGetValue(section, out var curated))
                 foreach (var c in curated)
                     if (BadgeContentNames.ContainsValue(c) || findCounts.ContainsKey(c))
+                        entries.Add(c);
+            // Conquerors areas are listed even when absent (greyed), so they can be picked ahead of time.
+            if (section == FindSection.Factions)
+                foreach (var c in CoWAreaIds.Values)
+                    if (!entries.Contains(c))
                         entries.Add(c);
             foreach (var c in findCounts.Keys)
                 if (SectionOf(c) == section && !entries.Contains(c))
