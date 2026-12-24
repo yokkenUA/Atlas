@@ -1,0 +1,194 @@
+[
+ {
+  "id": "BlocksRanged",
+  "name": "Blocks Ranged Attacks",
+  "desc": "75% less Damage taken from Enemy Ranged Damage",
+  "icon": "FeatureIconBlocksRangedAttacks"
+ },
+ {
+  "id": "BuffsAllies",
+  "name": "Invigorating",
+  "desc": "Allied Troops in front are Invigorated",
+  "icon": "FeatureIconBuffsAllies"
+ },
+ {
+  "id": "DazeRanged",
+  "name": "Stupefying Swarms",
+  "desc": "Dazes distant Enemy Troops, preventing them from taking actions",
+  "icon": "FeatureIconDazesHumans"
+ },
+ {
+  "id": "DazesFrontline",
+  "name": "Noxious Poisons",
+  "desc": "Dazes close Enemy Troops, preventing them from taking actions",
+  "icon": "FeatureIconDazesHumans"
+ },
+ {
+  "id": "EffectiveBeasts",
+  "name": "Effective against Beasts",
+  "desc": "Deals 100% more Damage to Beasts",
+  "icon": "FeatureIconEffectiveAgainstBeasts"
+ },
+ {
+  "id": "EffectiveHumans",
+  "name": "Effective against Humans",
+  "desc": "Deals 100% more Damage to Humans",
+  "icon": "FeatureIconEffectiveAgainstHumans"
+ },
+ {
+  "id": "EffectiveUndead",
+  "name": "Effective against Undead",
+  "desc": "Deals 100% more Damage to Undead",
+  "icon": "FeatureIconEffectiveAgainstUndead"
+ },
+ {
+  "id": "EffectiveLightweight",
+  "name": "Effective against Lightweight",
+  "desc": "Deals 100% more Damage to Lightweight",
+  "icon": "FeatureIconEffectiveLightweight"
+ },
+ {
+  "id": "EffectiveGargantuan",
+  "name": "Effective against Gargantuan",
+  "desc": "Deals 100% more Damage to Gargantuan",
+  "icon": "FeatureIconEffectiveGargantuan"
+ },
+ {
+  "id": "Intangible",
+  "name": "Intangible",
+  "desc": "90% less Physical Damage Taken",
+  "icon": "FeatureIconIntangible"
+ },
+ {
+  "id": "Unstoppable",
+  "name": "Unstoppable",
+  "desc": "Cannot be Dazed",
+  "icon": "FeatureIconUnstoppable"
+ },
+ {
+  "id": "TargetsBackLine",
+  "name": "Targets Back Line",
+  "desc": "Targets distant Enemy Troops",
+  "icon": "FeatureIconTargetsBackLine"
+ },
+ {
+  "id": "ImmunityUndeadMagic",
+  "name": "Immunity to Unholy Magic",
+  "desc": "Takes no damage from Unholy Magic",
+  "icon": "FeatureIconImmunityUndeadMagic"
+ },
+ {
+  "id": "UnholyMagic",
+  "name": "Unholy Magic",
+  "desc": "Uses Unholy Magic",
+  "icon": "FeatureIconUnholyMagic"
+ },
+ {
+  "id": "DamageFire",
+  "name": "Fire Damage",
+  "desc": "Deals 100% more Damage to Troops Vulnerable to Fire. Deals 50% less Damage to Troops Resistant to Fire",
+  "icon": "FeatureIconDamageFire"
+ },
+ {
+  "id": "DamageLightning",
+  "name": "Lightning Damage",
+  "desc": "Deals 100% more Damage to Troops Vulnerable to Lightning. Deals 50% less Damage to Troops Resistant to Lightning",
+  "icon": "FeatureIconDamageLightning"
+ },
+ {
+  "id": "DamageCold",
+  "name": "Cold Damage",
+  "desc": "Deals 100% more Damage to Troops Vulnerable to Cold. Deals 50% less Damage to Troops Resistant to Cold",
+  "icon": "FeatureIconDamageCold"
+ },
+ {
+  "id": "EmpowersMeleeWithFire",
+  "name": "Melee Fire Empowerment",
+  "desc": "Empowers Adjacent Melee Troops with Fire Damage",
+  "icon": "FeatureIconEmpowersMeleeWithFire"
+ },
+ {
+  "id": "EmpowersWithLightning",
+  "name": "Melee Lightning Empowerment",
+  "desc": "Empowers Adjacent Melee Troops with Lightning Damage",
+  "icon": "FeatureIconEmpowersMeleeWithLightning"
+ },
+ {
+  "id": "ArmourBreaking",
+  "name": "Breaks Shields",
+  "desc": "Adjacent Enemy Troops cannot Block Damage",
+  "icon": "FeatureIconArmourBreaking"
+ },
+ {
+  "id": "MotivatingPercent",
+  "name": "Inspiring",
+  "desc": "Aligned Allied Troops are Inspired",
+  "icon": "FeatureIconMotivatingPercent"
+ },
+ {
+  "id": "HitsTwice",
+  "name": "Hits Twice",
+  "desc": "Deals Damage twice",
+  "icon": "FeatureIconHitsTwice"
+ },
+ {
+  "id": "Sturdy",
+  "name": "Sturdy",
+  "desc": "50% less Physical Damage Taken",
+  "icon": "FeatureIconSturdy"
+ },
+ {
+  "id": "ThrownWeapon",
+  "name": "Thrown Weapon",
+  "desc": "Limited range but counts as Melee",
+  "icon": "FeatureIconThrownWeapon"
+ },
+ {
+  "id": "Grounded",
+  "name": "Grounded",
+  "desc": "Resistant to Lightning",
+  "icon": "FeatureIconGrounded"
+ },
+ {
+  "id": "SiphoningShot",
+  "name": "Siphoning Shot",
+  "desc": "Aligned Enemy Troops are Siphoned",
+  "icon": "FeatureIconSiphoningShot"
+ },
+ {
+  "id": "BuffAlliedLife",
+  "name": "Enduring",
+  "desc": "Adjacent Allied Troops have Endurance",
+  "icon": "FeatureIconBuffAlliedLife"
+ },
+ {
+  "id": "AlliesIntangible",
+  "name": "Spirit Guide",
+  "desc": "Allied Troops in front are Intangible",
+  "icon": "FeatureIconAlliesIntangible"
+ },
+ {
+  "id": "NeverRemoved",
+  "name": "Undying",
+  "desc": "Not removed from army on death",
+  "icon": "FeatureIconNeverRemoved"
+ },
+ {
+  "id": "AlwaysRemoved",
+  "name": "Martyr",
+  "desc": "Dies at the end of battle",
+  "icon": "FeatureIconAlwaysRemoved"
+ },
+ {
+  "id": "Vampiric",
+  "name": "Vampiric",
+  "desc": "20% more Damage and Life for each other Vampiric army placement",
+  "icon": "FeatureIconVampiric"
+ },
+ {
+  "id": "Unleashed",
+  "name": "Unleashed",
+  "desc": "100% more Damage and Life if there are no Adjacent Allied Troops",
+  "icon": "FeatureIconUnleashed"
+ }
+]

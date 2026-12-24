@@ -101,6 +101,9 @@ namespace Atlas
         // get a ring on the atlas and are route targets like content-route matches.
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> RecruitWanted = [];
+        // Ticked troop abilities (ConquerorsTroopProperties ids): outposts whose troop has any of them are marked too.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> RecruitWantedAbilities = [];
         // Factions tab: floating diagnostics window (every stage of the faction / outpost / army / battle pipeline).
         public bool FactionDiagnostics = false;
         // While any Expedition mod route is selected, drop the labels of Ocean (sea) maps that carry none.

@@ -270,7 +270,7 @@ namespace Atlas
                     recruitShortLabels[nd.Address] = troop.Name + count;
                     recruitTiers[nd.Address] = troop.Veterancy;
                 }
-                if (o.State != AtlasNodeState.CompletedBase && IsRecruitWanted(troop))
+                if (o.State != AtlasNodeState.CompletedBase && (IsRecruitWanted(troop) || HasWantedAbility(troop)))
                     recruitWantedNodes.Add(nd.Address);
             }
         }
@@ -416,12 +416,13 @@ namespace Atlas
                     openCount++;
             ImGui.TextDisabled(this.L("atlas.recruit_count", "Outposts:") + " " + recruitOutposts.Count.ToString(CultureInfo.InvariantCulture)
                 + " · " + this.L("atlas.recruit_state_open", "open") + " " + openCount.ToString(CultureInfo.InvariantCulture));
-            if (Settings.RecruitWanted is { Count: > 0 })
+            if (Settings.RecruitWanted is { Count: > 0 } || Settings.RecruitWantedAbilities is { Count: > 0 })
             {
                 ImGui.SameLine();
                 if (ImGui.SmallButton(this.L("atlas.recruit_clear_wanted", "Untick all")))
                 {
-                    Settings.RecruitWanted.Clear();
+                    Settings.RecruitWanted?.Clear();
+                    Settings.RecruitWantedAbilities?.Clear();
                     recruitNextRefresh = 0;
                 }
             }
@@ -433,10 +434,27 @@ namespace Atlas
             }
 
             if (recruitOutposts.Count == 0 && Settings.RecruitWanted is not { Count: > 0 })
-            {
                 ImGui.TextDisabled(this.L("atlas.recruit_none", "No recruitment outposts found (open the atlas)."));
+
+            // Troops table | Abilities (tick an ability = mark every outpost whose troop has it).
+            if (!ImGui.BeginTabBar("##recruit_tabs"))
                 return;
+            if (ImGui.BeginTabItem(this.L("atlas.recruit_tab_troops", "Troops")))
+            {
+                if (recruitOutposts.Count > 0 || Settings.RecruitWanted is { Count: > 0 })
+                    DrawRecruitTroopTable();
+                ImGui.EndTabItem();
             }
+            if (ImGui.BeginTabItem(this.L("atlas.recruit_tab_abilities", "Abilities")))
+            {
+                DrawAbilityTable();
+                ImGui.EndTabItem();
+            }
+            ImGui.EndTabBar();
+        }
+
+        private void DrawRecruitTroopTable()
+        {
 
             float fs = ImGui.GetFontSize();
             var tflags = ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV
