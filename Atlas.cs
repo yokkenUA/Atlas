@@ -286,9 +286,12 @@ namespace Atlas
 
         // Locked gated node, or the uncompleted Crux of Nothingness (RitualLeagueBoss): reaching
         // the maps behind it would need it run first, so it is a route destination, never a hop.
+        // Same for the uncompleted Breach Hive Colony (ChayulaLeague_TowerBoss): unrevealed, it is a dead
+        // end a route must not lead through (user report 2026-12-25).
         private static bool IsRouteNoTransit(bool gateLocked, AtlasNodeState state, string internalId) =>
-            gateLocked || (state != AtlasNodeState.CompletedBase
-                           && string.Equals(internalId, "RitualLeagueBoss", StringComparison.OrdinalIgnoreCase));
+            gateLocked || (state != AtlasNodeState.CompletedBase && internalId != null
+                           && (string.Equals(internalId, "RitualLeagueBoss", StringComparison.OrdinalIgnoreCase)
+                               || string.Equals(internalId, "ChayulaLeague_TowerBoss", StringComparison.OrdinalIgnoreCase)));
         private readonly List<NodeData> nodeCache = new();
         // Uncharted Waters ships found in the atlas children list, with the button's grid coords
         // (== the grid of the chunk node the button snapped to) and the 16x16 chunk they chart
