@@ -522,10 +522,6 @@ namespace Atlas
                 return;
             }
 
-            var drawList = ImGui.GetBackgroundDrawList();
-
-            drawList.ChannelsSplit(4);
-
             var atlasPanelAddr = GetAtlasPanelAddress();
             var atlasUi = atlasPanelAddr == IntPtr.Zero ? default : Read<UiElement>(atlasPanelAddr);
             diagAtlasPanelAddr = atlasPanelAddr;
@@ -535,6 +531,12 @@ namespace Atlas
                 DiagGate(atlasPanelAddr == IntPtr.Zero ? "atlas panel not found (address 0)" : "atlas panel found but not visible");
                 return;
             }
+
+            // Split only once the atlas is known to be open: the closed-atlas exit above is the common
+            // per-frame path and used to leave the background list split without a ChannelsMerge.
+            var drawList = ImGui.GetBackgroundDrawList();
+
+            drawList.ChannelsSplit(4);
 
             // A map's detail window (opened by clicking a node) sits over the atlas; labels drawn
             // on top of it are unreadable noise, so the overlay steps aside while one is open.
@@ -5741,14 +5743,36 @@ namespace Atlas
             // Resolve via the active input layout first, then auto-fall back to the other so the panel
             // is found regardless. GH already auto-detects controller mode; the manual toggle force-ons
             // it as a safety override.
-            bool controller = Core.GHSettings.EnableControllerMode || Settings.ControllerMode;
+            // The layout that last produced a hit goes first, so a fallback that had to kick in once
+            // becomes the cheap primary from then on.
+            bool controller = panelLastHitController ?? (Core.GHSettings.EnableControllerMode || Settings.ControllerMode);
             var (primary, primaryGate, secondary, secondaryGate) = controller
                 ? (ControllerChain, ControllerGateStep, KbMouseChain, KbMouseGateStep)
                 : (KbMouseChain, KbMouseGateStep, ControllerChain, ControllerGateStep);
 
             var addr = WalkFp(gameUi, primary, primaryGate, 0);
-            return addr != IntPtr.Zero ? addr : WalkFp(gameUi, secondary, secondaryGate, 0);
+            if (addr != IntPtr.Zero)
+            {
+                panelLastHitController = controller;
+                return addr;
+            }
+
+            // A miss is the NORMAL case (atlas closed), and the controller chain starts on a very
+            // common fp and backtracks through invisible branches four levels deep before its gate --
+            // run every frame it cost ~11 ms with the atlas closed. Throttle the fallback instead.
+            long now = Stopwatch.GetTimestamp();
+            if (now < panelFallbackNextTicks)
+                return IntPtr.Zero;
+            panelFallbackNextTicks = now + Stopwatch.Frequency;
+
+            addr = WalkFp(gameUi, secondary, secondaryGate, 0);
+            if (addr != IntPtr.Zero)
+                panelLastHitController = !controller;
+            return addr;
         }
+
+        private bool? panelLastHitController;   // layout of the last successful panel walk (null = none yet)
+        private long panelFallbackNextTicks;    // earliest Stopwatch tick for the next fallback-layout walk
 
         private UiElement GetAtlasPanelUi()
         {
