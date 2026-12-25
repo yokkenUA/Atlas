@@ -511,7 +511,7 @@ namespace Atlas
             }
             else
             {
-                Diag(cards.Count > 0 ? DiagLevel.Ok : DiagLevel.Fail, $"pool: {teamArmyCount} army + {(teamHasAlly ? teamAllyCount + " allied + " : "")}{cards.Count - teamArmyCount - teamAllyCount} reserve stacks (last seen)");
+                Diag(cards.Count > 0 ? DiagLevel.Ok : DiagLevel.Fail, $"pool: {teamArmyCount} army + {(teamAllyCounts.Length > 0 ? string.Join("+", teamAllyCounts) + " allied + " : "")}{cards.Count - teamArmyCount - teamAllyCounts.Sum()} reserve stacks (last seen)");
                 var r = TeamCurrentResult();
                 if (r != null)
                     Diag(DiagLevel.Ok, string.Format(CultureInfo.InvariantCulture,
