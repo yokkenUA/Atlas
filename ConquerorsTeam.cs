@@ -476,6 +476,38 @@ namespace Atlas
                 return teamResult != null && teamResultSig == teamJobSig ? teamAllyResult : null;
         }
 
+        // True while the Conquerors army window is open. Per frame it is one visibility read of the
+        // cached GameUi child (the window is a persistent child that is only shown/hidden); the
+        // shape search runs at most once a second until the window has been seen once.
+        private long armyOpenNextFind;
+
+        private bool ArmyWindowOpen()
+        {
+            var gameUi = Core.States.InGameStateObject?.GameUi?.Address ?? IntPtr.Zero;
+            if (gameUi == IntPtr.Zero)
+                return false;
+            var root = Read<UiElement>(gameUi);
+            int n = root.Length;
+            if (n < 1 || n > 1000)
+                return false;
+            if (teamWindowIndex >= 0 && teamWindowIndex < n)
+                return Read<UiElement>(root.GetChildAddress(teamWindowIndex)).IsVisible;
+            long now = Stopwatch.GetTimestamp();
+            if (now < armyOpenNextFind || !ConqEnsureData())
+                return false;
+            armyOpenNextFind = now + Stopwatch.Frequency;
+            for (int i = 0; i < n; i++)
+            {
+                var c = root.GetChildAddress(i);
+                if (c != IntPtr.Zero && Read<UiElement>(c).IsVisible && TeamLooksLikeWindow(c, out _, out _, out _, out _))
+                {
+                    teamWindowIndex = i;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // Called early in DrawUIInner, independent of the atlas.
         private void DrawConquerorsTeam()
         {

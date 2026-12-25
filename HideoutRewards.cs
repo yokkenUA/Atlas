@@ -532,13 +532,217 @@ namespace Atlas
             }
         }
 
-        // The list window: one row per reward (count of hideouts offering it, nearest distance),
-        // expandable to the individual hideouts; clicking a hideout draws a route to it.
+        // ── Docked to the atlas side tabs ──────────────────────────────────────────────────────
+        // The atlas side panel (GameUi[23][12][1] in 1.0.1, live 2026-12-25) holds 7 children; [6] is
+        // the column of square tab buttons (~100 px; two shown, one hidden). Collapsed the panel is
+        // ~66 px wide; a clicked tab opens it to ~780x746 with the tab column moved to its right edge.
+        // Our "Hideouts new/total" tab sits under the last shown game tab and opens a panel of the
+        // same size: right of the tab column while the game panel is collapsed, over the game panel
+        // while that one is open. Opening a game tab closes ours.
+        private const int SidePanelChildCount = 7;
+        private const int SidePanelTabsChild = 6;
+        private IntPtr hoSidePanel;
+        private long hoSideNextFind;
+        private bool hoPanelOpen;
+        private bool hoGameWasOpen;
+        private Vector2 hoGameOpenSize;                    // last seen size of the game's open panel (left of its tabs)
+        private readonly HashSet<string> hoSeen = new(StringComparer.Ordinal);   // hideouts shown in the open panel
+
+        private static string HideoutKey(HideoutEntry h) =>
+            h.Owner + "|" + h.Grid.X.ToString(CultureInfo.InvariantCulture) + "," + h.Grid.Y.ToString(CultureInfo.InvariantCulture);
+
+        private static RectangleF ElementScreenRect(IntPtr addr)
+        {
+            var ub = Read<UiElementBaseOffset>(addr);
+            var sc = ComputeScalePair(in ub);
+            var tl = GetFinalTopLeft(in ub);
+            return new RectangleF(tl.X, tl.Y, ub.UnscaledSize.X * sc.X, ub.UnscaledSize.Y * sc.Y);
+        }
+
+        private static bool LooksLikeSidePanel(IntPtr p)
+        {
+            var el = Read<UiElement>(p);
+            if (!el.IsVisible || el.Length != SidePanelChildCount)
+                return false;
+            var tabs = Read<UiElement>(el.GetChildAddress(SidePanelTabsChild));
+            if (tabs.Length < 1 || tabs.Length > 8)
+                return false;
+            var first = Read<UiElementBaseOffset>(tabs.GetChildAddress(0)).UnscaledSize;
+            return first.X > 10f && MathF.Abs(first.X - first.Y) < 1f;
+        }
+
+        // Uses atlasRootChildBuf as filled by ScanAtlasPopups this frame.
+        private bool TryGetSidePanel(out RectangleF panel, out RectangleF tabs, out float tabW)
+        {
+            panel = tabs = default;
+            tabW = 0f;
+            if (hoSidePanel != IntPtr.Zero && !LooksLikeSidePanel(hoSidePanel))
+                hoSidePanel = IntPtr.Zero;
+            if (hoSidePanel == IntPtr.Zero)
+            {
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (now < hoSideNextFind)
+                    return false;
+                hoSideNextFind = now + System.Diagnostics.Stopwatch.Frequency;
+                foreach (var c in atlasRootChildBuf)
+                {
+                    if (c == IntPtr.Zero)
+                        continue;
+                    var el = Read<UiElement>(c);
+                    if (!el.IsVisible || el.Length < 2 || el.Length > 8)
+                        continue;
+                    for (int i = 0; i < el.Length && hoSidePanel == IntPtr.Zero; i++)
+                        if (LooksLikeSidePanel(el.GetChildAddress(i)))
+                            hoSidePanel = el.GetChildAddress(i);
+                    if (hoSidePanel != IntPtr.Zero)
+                        break;
+                }
+                if (hoSidePanel == IntPtr.Zero)
+                    return false;
+            }
+
+            panel = ElementScreenRect(hoSidePanel);
+            var tabsEl = Read<UiElement>(Read<UiElement>(hoSidePanel).GetChildAddress(SidePanelTabsChild));
+            float bottom = float.MinValue;
+            for (int i = 0; i < tabsEl.Length; i++)
+            {
+                var t = tabsEl.GetChildAddress(i);
+                if (!Read<UiElement>(t).IsVisible)
+                    continue;
+                var r = ElementScreenRect(t);
+                if (tabs.Width <= 0f)
+                    tabs = r;
+                tabW = MathF.Max(tabW, r.Width);
+                bottom = MathF.Max(bottom, r.Bottom);
+            }
+            if (tabW <= 4f || float.IsNaN(panel.X))
+                return false;
+            tabs = new RectangleF(tabs.X, tabs.Y, tabW, bottom - tabs.Y);
+            return true;
+        }
+
         private void DrawHideoutWindow()
         {
             if (!Settings.ShowHideoutRewardsWindow)
                 return;
+            if (!this.TryGetSidePanel(out var panel, out var tabs, out float tabW))
+            {
+                this.DrawHideoutFloatingWindow();
+                return;
+            }
 
+            bool gameOpen = panel.Width > tabW * 3f;
+            if (gameOpen)
+            {
+                hoGameOpenSize = new Vector2(tabs.X - panel.X, panel.Height);
+                if (!hoGameWasOpen)
+                    hoPanelOpen = false;
+            }
+            hoGameWasOpen = gameOpen;
+
+            int total = hideoutCache.Count, fresh = 0;
+            foreach (var h in hideoutCache)
+                if (!hoSeen.Contains(HideoutKey(h)))
+                    fresh++;
+
+            // The tab button.
+            var btnPos = new Vector2(tabs.X, tabs.Bottom + tabW * 0.04f);
+            var btnSize = new Vector2(tabW, tabW * 0.72f);
+            ImGui.SetNextWindowPos(btnPos, ImGuiCond.Always);
+            ImGui.SetNextWindowSize(btnSize, ImGuiCond.Always);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+            ImGui.PushStyleColor(ImGuiCol.WindowBg, Vector4.Zero);
+            const ImGuiWindowFlags tabFlags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
+                | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoNav;
+            bool tabVisible = ImGui.Begin("##AtlasHideoutTab", tabFlags);
+            ImGui.PopStyleColor();
+            ImGui.PopStyleVar(3);
+            if (tabVisible)
+            {
+                if (ImGui.InvisibleButton("##hotab", btnSize))
+                    hoPanelOpen = !hoPanelOpen;
+                bool hov = ImGui.IsItemHovered();
+                if (hov)
+                    ImGui.SetTooltip(this.L("atlas.hideout_tab_hint", "New / all hideouts in the loaded atlas area. Click to open the list; opening it marks them as seen."));
+                var dl = ImGui.GetWindowDrawList();
+                var p1 = btnPos + btnSize;
+                float rnd = tabW * 0.06f;
+                var bg = hoPanelOpen ? new Vector4(0.24f, 0.18f, 0.08f, 0.96f)
+                    : hov ? new Vector4(0.16f, 0.13f, 0.08f, 0.96f) : new Vector4(0.09f, 0.08f, 0.06f, 0.94f);
+                dl.AddRectFilled(btnPos, p1, ImGui.GetColorU32(bg), rnd);
+                dl.AddRect(btnPos, p1, ImGui.GetColorU32(new Vector4(0.62f, 0.50f, 0.28f, 1f)), rnd, ImDrawFlags.None, MathF.Max(1f, tabW * 0.02f));
+
+                var font = ImGui.GetFont();
+                string title = this.L("atlas.hideout_tab", "Hideouts");
+                float fsTitle = ImGui.GetFontSize();
+                var ts = ImGui.CalcTextSize(title);
+                if (ts.X > btnSize.X * 0.9f)
+                {
+                    fsTitle *= btnSize.X * 0.9f / ts.X;
+                    ts *= btnSize.X * 0.9f / ts.X;
+                }
+                dl.AddText(font, fsTitle, new Vector2(btnPos.X + (btnSize.X - ts.X) * 0.5f, btnPos.Y + btnSize.Y * 0.16f),
+                    ImGui.GetColorU32(new Vector4(0.90f, 0.82f, 0.62f, 1f)), title);
+
+                float fsNum = ImGui.GetFontSize() * 1.4f;
+                string a = fresh.ToString(CultureInfo.InvariantCulture);
+                string b = "/" + total.ToString(CultureInfo.InvariantCulture);
+                float k = fsNum / ImGui.GetFontSize();
+                var sa = ImGui.CalcTextSize(a) * k;
+                var sb = ImGui.CalcTextSize(b) * k;
+                var np = new Vector2(btnPos.X + (btnSize.X - sa.X - sb.X) * 0.5f, btnPos.Y + btnSize.Y * 0.80f - sa.Y);
+                dl.AddText(font, fsNum, np, ImGui.GetColorU32(fresh > 0 ? new Vector4(0.35f, 1f, 0.40f, 1f) : new Vector4(0.6f, 0.6f, 0.6f, 1f)), a);
+                dl.AddText(font, fsNum, np + new Vector2(sa.X, 0f), 0xFFFFFFFFu, b);
+            }
+            ImGui.End();
+
+            if (!hoPanelOpen)
+                return;
+
+            // The open panel: same size as the game's open panel.
+            var size = hoGameOpenSize.X > 50f ? hoGameOpenSize : new Vector2(tabW * 7.4f, tabW * 7.5f);
+            var pos = gameOpen ? new Vector2(panel.X, panel.Y) : new Vector2(tabs.Right + tabW * 0.05f, panel.Y);
+            if (gameOpen)
+                size = new Vector2(tabs.X - panel.X, panel.Height);
+            ImGui.SetNextWindowPos(pos, ImGuiCond.Always);
+            ImGui.SetNextWindowSize(size, ImGuiCond.Always);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 4f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1.5f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12f, 10f));
+            ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.07f, 0.065f, 0.055f, 0.97f));
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.50f, 0.28f, 1f));
+            const ImGuiWindowFlags panelFlags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove
+                | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoScrollbar;
+            bool panelVisible = ImGui.Begin("##AtlasHideoutPanel", panelFlags);
+            ImGui.PopStyleColor(2);
+            ImGui.PopStyleVar(3);
+            if (panelVisible)
+            {
+                string title = this.L("atlas.hideout_title", "Hideout rewards");
+                float big = ImGui.GetFontSize() * 1.35f;
+                var tsz = ImGui.CalcTextSize(title) * 1.35f;
+                var cur = ImGui.GetCursorScreenPos();
+                float w = ImGui.GetContentRegionAvail().X;
+                ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), big, new Vector2(cur.X + (w - tsz.X) * 0.5f, cur.Y),
+                    ImGui.GetColorU32(new Vector4(0.90f, 0.82f, 0.62f, 1f)), title);
+                ImGui.SetCursorScreenPos(new Vector2(cur.X + w - ImGui.GetFrameHeight(), cur.Y));
+                if (ImGui.Button("×##hoclose", new Vector2(ImGui.GetFrameHeight(), ImGui.GetFrameHeight())))
+                    hoPanelOpen = false;
+                ImGui.SetCursorScreenPos(new Vector2(cur.X, cur.Y + MathF.Max(tsz.Y, ImGui.GetFrameHeight()) + 4f));
+                ImGui.Separator();
+                this.DrawHideoutBody();
+            }
+            ImGui.End();
+
+            foreach (var h in hideoutCache)
+                hoSeen.Add(HideoutKey(h));
+        }
+
+        // Fallback when the atlas side panel isn't found: the old free-floating window.
+        private void DrawHideoutFloatingWindow()
+        {
             ImGui.SetNextWindowSize(new Vector2(420, 360), ImGuiCond.FirstUseEver);
             bool open = true;
             if (!ImGui.Begin(this.Loc.Title("atlas.hideout_title", "Hideout rewards", "AtlasHideoutRewards"), ref open))
@@ -549,7 +753,14 @@ namespace Atlas
 
             if (!open)
                 Settings.ShowHideoutRewardsWindow = false;
+            this.DrawHideoutBody();
+            ImGui.End();
+        }
 
+        // The list: one row per reward (count of hideouts offering it, nearest distance), expandable
+        // to the individual hideouts; clicking a hideout draws a route to it.
+        private void DrawHideoutBody()
+        {
             ImGui.SetNextItemWidth(MathF.Max(120f, ImGui.GetContentRegionAvail().X - 90f));
             ImGui.InputTextWithHint("##hideoutFilter", this.L("atlas.hideout_filter", "filter reward / owner…"), ref hideoutFilter, 64);
             ImGui.SameLine();
@@ -618,8 +829,6 @@ namespace Atlas
 
                 ImGui.EndTable();
             }
-
-            ImGui.End();
         }
 
         private static int HopsSortKey(HideoutEntry h) => h.Hops < 0 ? int.MaxValue : h.Hops;

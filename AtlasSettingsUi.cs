@@ -103,14 +103,19 @@
         private string findFoundKey = null;
 
         private readonly Dictionary<byte, int> findBiomeCounts = new();
+        // Counts under the current selection (shown while anything is ticked): per content = maps that
+        // match the selection AND have it; per biome = maps of that biome with all ticked content
+        // (biomes OR together, so the biome selection itself doesn't narrow the biome counts).
+        private readonly Dictionary<string, int> findFacetCounts = new(StringComparer.Ordinal);
+        private readonly Dictionary<byte, int> findFacetBiomeCounts = new();
 
         private bool FindActive => Settings.FindContents is { Count: > 0 } || Settings.FindBiomes is { Count: > 0 };
 
         // A node matches the selection when it is of one of the selected biomes (if any) and carries
         // EVERY selected content (chips narrow).
-        private bool MatchesFind(string[] contentNames, byte biomeId)
+        private bool MatchesFind(string[] contentNames, byte biomeId, bool ignoreBiomes = false)
         {
-            if (Settings.FindBiomes is { Count: > 0 } && !Settings.FindBiomes.Contains(biomeId))
+            if (!ignoreBiomes && Settings.FindBiomes is { Count: > 0 } && !Settings.FindBiomes.Contains(biomeId))
                 return false;
             if (Settings.FindContents is not { Count: > 0 })
                 return true;
@@ -161,10 +166,21 @@
 
             var terms = SearchTerms();
             findFoundMaps = 0;
+            findFacetCounts.Clear();
+            findFacetBiomeCounts.Clear();
             foreach (var nd in nodeCache)
             {
                 if (nd.State == AtlasNodeState.CompletedBase || !nd.Drawable)
                     continue;
+                if (FindActive && MatchesFind(nd.ContentNames, nd.BiomeId, ignoreBiomes: true))
+                {
+                    findFacetBiomeCounts[nd.BiomeId] = findFacetBiomeCounts.TryGetValue(nd.BiomeId, out var fb) ? fb + 1 : 1;
+                    if ((Settings.FindBiomes.Count == 0 || Settings.FindBiomes.Contains(nd.BiomeId))
+                        && nd.ContentNames is { Length: > 0 } fnames)
+                        foreach (var n in fnames)
+                            if (IsPickableContent(n))
+                                findFacetCounts[n] = findFacetCounts.TryGetValue(n, out var fc) ? fc + 1 : 1;
+                }
                 if (terms.Count > 0 && !NodeMatchesTerms(nd.MapName, nd.ContentNames, terms))
                     continue;
                 if (!MatchesFind(nd.ContentNames, nd.BiomeId))
@@ -234,7 +250,10 @@
             foreach (var id in ids)
             {
                 ImGui.TableNextColumn();
-                findBiomeCounts.TryGetValue(id, out var count);
+                findBiomeCounts.TryGetValue(id, out var total);
+                int count = total;
+                if (FindActive)
+                    findFacetBiomeCounts.TryGetValue(id, out count);
                 bool selected = Settings.FindBiomes.Contains(id);
                 bool absent = count == 0 && !selected;
                 ImGui.PushID($"biome{id}");
@@ -253,7 +272,7 @@
                 ImGui.Dummy(new Vector2(sq, ImGui.GetFrameHeight()));
                 ImGui.SameLine(0f, 4f);
 
-                string countText = count > 0 ? count.ToString() : this.L("atlas.find.none", "none");
+                string countText = count > 0 || total > 0 ? count.ToString() : this.L("atlas.find.none", "none");
                 float countW = ImGui.CalcTextSize(countText).X;
                 float nameW = MathF.Max(20f, ImGui.GetContentRegionAvail().X - countW - ImGui.GetStyle().ItemSpacing.X);
                 if (absent)
@@ -406,7 +425,10 @@
             foreach (var c in entries)
             {
                 ImGui.TableNextColumn();
-                findCounts.TryGetValue(c, out var count);
+                findCounts.TryGetValue(c, out var total);
+                int count = total;
+                if (FindActive)
+                    findFacetCounts.TryGetValue(c, out count);
                 bool selected = Settings.FindContents.Contains(c);
                 ImGui.PushID(c);
                 // Absent content stays selectable (greyed): picking it ahead of time makes its maps
@@ -420,7 +442,7 @@
                 if (DrawContentIconInline(c, iconH)) ImGui.SameLine(0f, 4f);
 
                 // Name as a selectable so the whole label is clickable; count right-aligned in the cell.
-                string countText = count > 0 ? count.ToString() : this.L("atlas.find.none", "none");
+                string countText = count > 0 || total > 0 ? count.ToString() : this.L("atlas.find.none", "none");
                 float countW = ImGui.CalcTextSize(countText).X;
                 float nameW = MathF.Max(20f, ImGui.GetContentRegionAvail().X - countW - ImGui.GetStyle().ItemSpacing.X);
                 string name = LocalizedName(c);

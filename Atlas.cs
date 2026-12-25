@@ -554,6 +554,14 @@ namespace Atlas
                 return;
             }
 
+            // The Conquerors army window covers most of the atlas; labels on top of it are noise.
+            if (this.ArmyWindowOpen())
+            {
+                DiagGate("army window open");
+                drawList.ChannelsMerge();
+                return;
+            }
+
             // Node positions/connections come from the live UI tree + the panel's edge list
             // (panel+0x5A8); the 0.4.x inline vectors at +0x510/+0x528 no longer apply.
             var atlasCount = atlasUi.Length;
@@ -863,6 +871,8 @@ namespace Atlas
                 PerfMark("frame: d3 leylines", tD);
 
                 var pendingRoutes = new List<(List<StdTuple2D<int>> path, uint color, float thickness)>();
+                labelRects.Clear();
+                searchRouteTargets.Clear();
                 bool hideSeaWithoutMod = Settings.HideSeaMapsWithoutMod && ExpeditionModSelected();
                 // Label of the search/Find pointer: the picked content (localized) and/or the typed query.
                 string searchPointerLabel = !doSearch ? null
@@ -1083,6 +1093,8 @@ namespace Atlas
                             {
                                 pendingRoutes.Add((path, lineColor, thickness));
                                 routeTargetNames.Add((path, mapName, lineColor));
+                                if (shouldDrawSearch)
+                                    searchRouteTargets.Add(nd.GridPosition);
                                 int hops = path.Count - 1;
                                 pointerHops = hops;   // the "[N]" the off-screen pointer shows
 
@@ -1314,6 +1326,7 @@ namespace Atlas
 
                     drawList.AddRectFilled(bgPos, bgPos + bgSize, ImGuiHelper.Color(backgroundColor), rounding);
                     drawList.AddText(drawPosition, ImGuiHelper.Color(fontColor), labelText);
+                    labelRects[nd.GridPosition] = (bgPos, bgSize, rounding, hoBug);
                     if (hoBug)
                         this.DrawHideoutBugPill(drawList, bgPos, bgSize, uiScale);
                     if (hoPickActive && nd.Address == hoPickClick)
@@ -1569,6 +1582,7 @@ namespace Atlas
                         var (p, col, th) = pendingRoutes[ri];
                         DrawNodePath(drawList, p, routeCenters, col, th, uiScale, Settings.RouteArrowSpacing, ri, edgeRoutes);
                     }
+                    this.DrawRouteEndMarks(drawList, pendingRoutes, routeCenters, uiScale);
                 }
 
                 // Off-screen content pointers, after the routes so the pills sit on top of the lines
@@ -3752,6 +3766,71 @@ namespace Atlas
             0.299f * bg.X + 0.587f * bg.Y + 0.114f * bg.Z > 0.55f
                 ? new Vector4(0f, 0f, 0f, 1f)
                 : new Vector4(1f, 1f, 1f, 1f);
+
+        // Labels drawn this frame by grid (pill rect + rounding + whether a BUGGED pill sits above it),
+        // for the route start/target marks drawn after the node pass.
+        private readonly Dictionary<StdTuple2D<int>, (Vector2 Pos, Vector2 Size, float Rounding, bool Bugged)> labelRects = new(GridEq);
+        private static readonly Vector4 RouteStartColor = new(0.3f, 1f, 0.4f, 1f);
+        // Search / Maps-content hits: the filter already hides every other label, so their targets
+        // need no extra outline (their routes still get "Start").
+        private readonly HashSet<StdTuple2D<int>> searchRouteTargets = new(GridEq);
+
+        // Route ends: the entry map (path[0]) gets a green outline + "Start", the target (path[^1]) only
+        // an outline in its route colour -- the same style as the 1.0c BUGGED mark. A map that is a
+        // target wins over being a start; a runnable target (1-node path) is only a target.
+        private void DrawRouteEndMarks(ImDrawListPtr drawList,
+            List<(List<StdTuple2D<int>> path, uint color, float thickness)> routes,
+            Dictionary<StdTuple2D<int>, Vector2> centers, float uiScale)
+        {
+            var targets = new Dictionary<StdTuple2D<int>, uint>(GridEq);
+            var starts = new HashSet<StdTuple2D<int>>(GridEq);
+            foreach (var (p, col, _) in routes)
+            {
+                if (p == null || p.Count == 0)
+                    continue;
+                targets.TryAdd(p[^1], col | 0xFF000000u);
+                if (p.Count > 1)
+                    starts.Add(p[0]);
+            }
+            drawList.ChannelsSetCurrent(ChannelLabels);
+            string startText = this.L("atlas.route_start", "Start");
+            foreach (var g in starts)
+                if (!targets.ContainsKey(g) || searchRouteTargets.Contains(g))
+                    this.DrawRouteEndMark(drawList, g, ImGuiHelper.Color(RouteStartColor), startText, centers, uiScale);
+            foreach (var kv in targets)
+                if (!searchRouteTargets.Contains(kv.Key))
+                    this.DrawRouteEndMark(drawList, kv.Key, kv.Value, null, centers, uiScale);
+        }
+
+        // text == null: outline only.
+        private void DrawRouteEndMark(ImDrawListPtr drawList, StdTuple2D<int> grid, uint color, string text,
+            Dictionary<StdTuple2D<int>, Vector2> centers, float uiScale)
+        {
+            var ts = text == null ? Vector2.Zero : ImGui.CalcTextSize(text);
+            var pad = new Vector2(5f * uiScale, 1f * uiScale);
+            var size = ts + pad * 2f;
+            Vector2 pos;
+            if (labelRects.TryGetValue(grid, out var lr))
+            {
+                float th = MathF.Max(2f, 3f * uiScale);
+                var off = new Vector2(th * 1.5f, th * 1.5f);
+                if (!lr.Bugged)   // a BUGGED map already carries the red outline
+                    drawList.AddRect(lr.Pos - off, lr.Pos + lr.Size + off, color,
+                        lr.Rounding + th * 1.5f, ImDrawFlags.RoundCornersAll, th);
+                pos = new Vector2(lr.Pos.X + (lr.Size.X - size.X) * 0.5f, lr.Pos.Y - size.Y - 3f * uiScale - off.Y);
+                if (lr.Bugged)
+                    pos.Y -= size.Y + 2f * uiScale;   // stack above the BUGGED pill
+            }
+            else if (text != null && centers != null && centers.TryGetValue(grid, out var c))
+                pos = new Vector2(c.X - size.X * 0.5f, c.Y - size.Y - 12f * uiScale);   // the map has no label
+            else
+                return;
+            if (text == null)
+                return;
+            var bg = ImGui.ColorConvertU32ToFloat4(color);
+            drawList.AddRectFilled(pos, pos + size, color, MathF.Min(size.Y * 0.5f, 7f * uiScale));
+            drawList.AddText(pos + pad, ImGuiHelper.Color(RatingTextColor(bg)), text);
+        }
 
         // Recruit tier star: white Regular, yellow Veteran, red Elite.
         private static Vector4 RecruitTierColor(int veterancy) => veterancy switch
