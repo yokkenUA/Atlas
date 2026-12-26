@@ -52,6 +52,16 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
   atlas and clicking a row routes to it. In the castle's army window Atlas recommends the best 8
   stacks out of army + reserve (power, front/back roles, ally auras): green = take from reserve,
   red = drop; open outposts that would improve that army lead the outpost table in blue.
+  With allied armies each army gets its own colour, shown on its commander portrait too. Stacks
+  that never shrink (Execratus Poleaxe) are always kept and placed in the front row, and Enduring
+  buffs from several adjacent stacks stack.
+- **Castle minimap** — every castle of the league (from the public endgame-castles API) in the
+  top-right corner, coloured by faction like the Live Map; castles under attack pulse red. Click a
+  castle to pan the atlas there.
+- **Remember the atlas** — node content, hideouts and recruit outposts are kept per league, so
+  counts and routes survive the game unloading far nodes.
+- **Content tab** — a side tab listing the maps with the content you filter for, with hops; click a
+  row and Atlas pans the atlas to it (mouse drag via window messages; moving the mouse stops it).
 
 ## Credits
 

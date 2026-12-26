@@ -67,6 +67,7 @@ namespace Atlas
             TargetsBack, UnholyMagic, ImmuneUndeadMagic, Lifesteal, ArmourBreaking, Siphoning, PreventsHealing,
             Rebirth, Healing, Vampiric, Unleashed, Invigorating, Inspiring, Motivating, Enduring, SpiritGuide,
             EmpowersFire, EmpowersLightning;
+        [JsonIgnore] public bool NeverRemoved;   // the stack never shrinks on death (Execratus Poleaxe)
         [JsonIgnore] public double AttackSec = ConqTuning.DefaultAttackSec;
 
         private static int TagBit(string t)
@@ -115,6 +116,7 @@ namespace Atlas
                     case "AlliesIntangible": SpiritGuide = true; break;
                     case "EmpowersMeleeWithFire": EmpowersFire = true; break;
                     case "EmpowersWithLightning": EmpowersLightning = true; break;
+                    case "NeverRemoved": NeverRemoved = true; break;
                     case "DamageFire": ElemMask |= Fire; break;
                     case "DamageCold": ElemMask |= Cold; break;
                     case "DamageLightning": ElemMask |= Lightning; break;
@@ -156,7 +158,8 @@ namespace Atlas
             public double D, L, Hp, MaxHp, Act = 1, Taken, Dealt;
             public int Elem;
             public bool Intang, NoHeal, NoBlock, Regen, CanRebirth, Reborn;
-            public bool Invigorated, Inspired, Endurance, Siphoned;
+            public bool Invigorated, Inspired, Siphoned;
+            public int Endurance;   // adjacent Enduring sources: each one stacks (user, live game knowledge)
             public double Motivation;
             public bool Alive => Hp > 0;
             public double Units => Hp > 0 ? Math.Ceiling(Hp / L - 1e-9) : 0;
@@ -216,7 +219,7 @@ namespace Atlas
                     if (st.Invigorating && InFront(s, u)) u.Invigorated = true;
                     if (st.Inspiring && Aligned(s, u)) u.Inspired = true;
                     if (st.Motivating && Aligned(s, u)) u.Motivation += st.Damage;
-                    if (st.Enduring && Adjacent(s, u)) u.Endurance = true;
+                    if (st.Enduring && Adjacent(s, u)) u.Endurance++;   // any stack size, even 1 unit, gives the full buff
                     if (st.SpiritGuide && InFront(s, u)) u.Intang = true;
                     if (t.IsMelee && Adjacent(s, u))
                     {
@@ -230,7 +233,7 @@ namespace Atlas
                 u.D = (t.Damage * self + u.Motivation)
                     * (u.Invigorated ? ConqTuning.InvigoratedMult : 1.0)
                     * (u.Inspired ? ConqTuning.InspiredMult : 1.0);
-                u.L = t.Life * self * (u.Endurance ? ConqTuning.EnduranceMult : 1.0);
+                u.L = t.Life * self * Math.Pow(ConqTuning.EnduranceMult, u.Endurance);   // "more" multipliers multiply
             }
         }
 
@@ -342,6 +345,15 @@ namespace Atlas
             return p;
         }
 
+        // Power lost by the stacks that can shrink; NeverRemoved stacks return after the battle.
+        private static double PowerLost(List<U> side)
+        {
+            double p = 0;
+            foreach (var u in side)
+                if (!u.T.NeverRemoved) p += (u.Count - u.Units) * u.T.Power;
+            return p;
+        }
+
         // `blocked` (siege slot) is accepted for API stability; the siege slot is not modelled in v1.
         // Static value of one laid-out side without an enemy (team builder): per stack count x power x
         // sqrt(damage gain x life gain) from ally effects, x granted-status gains, x position factor.
@@ -442,7 +454,7 @@ namespace Atlas
             r.Win = !AnyAlive(b) && AnyAlive(a);
             // Win first, then enemy destroyed, minus own power LOST in absolute terms (per enemy start
             // power). A fraction of the deployed own power would reward leaving useful stacks in reserve.
-            double ownLost = bStart > 0 ? (aStart - aLeft) / bStart : 0;
+            double ownLost = bStart > 0 ? PowerLost(a) / bStart : 0;
             r.Score = (r.Win ? 1.0 : 0.0) + (1.0 - r.EnemyLeftFrac) - ConqTuning.LossWeight * ownLost;
             return r;
         }

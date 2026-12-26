@@ -41,6 +41,7 @@ namespace Atlas
                 var state = ConqPoll();
                 if (state == null)
                     return;
+                EncounterMapLog(state);
 
                 ConqEnsurePlan(state);
                 ConqEnsureCurrent(state);

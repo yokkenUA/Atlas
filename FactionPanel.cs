@@ -27,8 +27,11 @@ namespace Atlas
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36");
             return http;
         }
+        // The castle minimap shows attacks / weapons, which change fast: poll every 5 minutes while it is on
+        // (the API itself refreshes about every 20 minutes; one request is ~20 KB).
         private TimeSpan FactionRefreshInterval =>
-            TimeSpan.FromMinutes(Math.Clamp((Settings.FactionRefreshMinutes + 2) / 5 * 5, 5, 60));
+            TimeSpan.FromMinutes(Settings.ShowCastleMinimap ? 5
+                : Math.Clamp((Settings.FactionRefreshMinutes + 2) / 5 * 5, 5, 60));
         private static readonly string[] FactionOrder = { "Ezomyte", "Maraketh", "Karui" };
 
         private sealed class FactionStat
@@ -72,8 +75,23 @@ namespace Atlas
                     (mins * 5).ToString(CultureInfo.InvariantCulture) + " " + this.L("atlas.faction_min", "min")))
                 Settings.FactionRefreshMinutes = mins * 5;
             ImGui.EndDisabled();
+            ImGui.Checkbox(this.L("atlas.mm_show", "Show the castle minimap"), ref Settings.ShowCastleMinimap);
+            Hint("atlas.mm_hint", "Every castle of the league from the same API, laid out like the Live Map, in the top-right corner. Castles you have seen are ringed white; click one to pan the atlas there. The white frame is the part of the atlas on screen.");
             ImGui.Checkbox(this.L("atlas.team_show", "Recommend the best army on the army window"), ref Settings.ConquerorsTeam);
             Hint("atlas.team_hint", "Picks the best 8 stacks out of army + reserve by power, front/back roles and ally effects (auras). Green = take from reserve, red = drop from army. Open outposts that would improve it lead the table below in blue.");
+#pragma warning disable CS0162 // feature switched off by a const
+            if (CounterPickFeature)
+            {
+                ImGui.Checkbox(this.L("atlas.cp_enable", "Counter-pick for atlas battles"), ref Settings.ConquerorsCounterPick);
+                Hint("atlas.cp_enable_hint", "Opening a Conquerors attack window on the atlas shows whether your army fits that battle, and which stacks to remove / add in the castle army window. It picks the lightest army that still wins with a safety margin. Stacks that never shrink (Execratus Poleaxe) are always kept in the front row. The castle army window has to be opened once first.");
+                ImGui.BeginDisabled(!Settings.ConquerorsCounterPick);
+                ImGui.SetNextItemWidth(260);
+                int cpPct = Math.Clamp(Settings.ConquerorsCounterMarginPct, 0, 50);
+                if (ImGui.SliderInt(this.L("atlas.cp_margin", "Safety margin"), ref cpPct, 0, 50, "%d%%"))
+                    Settings.ConquerorsCounterMarginPct = cpPct;
+                ImGui.EndDisabled();
+            }
+#pragma warning restore CS0162
             DrawRecruitTable();
         }
 
@@ -167,11 +185,13 @@ namespace Atlas
                     var root = JObject.Parse(json);
                     var stats = new Dictionary<string, FactionStat>(StringComparer.OrdinalIgnoreCase);
                     int total = 0, bloodMoon = 0, underAttack = 0, entries = 0, noFaction = 0;
+                    var castles = new List<CastleInfo>(128);
                     if (root["data"] is JArray data)
                     {
                         foreach (var c in data)
                         {
                             entries++;
+                            castles.Add(ParseCastle(c));
                             var faction = (string)c["faction"];
                             if (string.IsNullOrEmpty(faction))
                             {
@@ -208,6 +228,7 @@ namespace Atlas
                             "root {{{0}}}; data entries {1}, without faction {2}", string.Join(", ", keys), entries, noFaction);
                         factionDiagSnippet = root["data"] is JArray ? null : Snip(json);
                         factionStats = stats;
+                        factionCastles = castles;
                         factionTotalCastles = total;
                         var lu = root["meta"]?["last_update"];
                         factionLastUpdate = lu == null ? null

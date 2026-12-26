@@ -117,6 +117,8 @@ namespace Atlas
         private const string RecruitIconName = "WorldMapHireButtonNormal";
         // Not-yet-done outposts whose troop is ticked: never culled by the hide filters (Atlas.cs).
         private readonly HashSet<IntPtr> recruitWantedNodes = new();
+        // Wanted outposts the game has unloaded (remembered row byte; per league memory).
+        private readonly HashSet<(int X, int Y)> recruitWantedRemembered = new();
         // Every tier ConquerorsAtlasRecruits can offer, by troop name / by Id (built once).
         private Dictionary<string, List<ConqTroop>> recruitTiersByName;
         private Dictionary<string, ConqTroop> recruitTroopById;
@@ -210,6 +212,7 @@ namespace Atlas
             recruitShortLabels.Clear();
             recruitTiers.Clear();
             recruitWantedNodes.Clear();
+            recruitWantedRemembered.Clear();
             recruitDiagTicks = now;
             recruitDiagNodes = nodeCache.Count;
             recruitDiagConqNodes = recruitDiagUnitsKnown = recruitDiagTroopOk = 0;
@@ -272,6 +275,28 @@ namespace Atlas
                 }
                 if (o.State != AtlasNodeState.CompletedBase && (IsRecruitWanted(troop) || HasWantedAbility(troop)))
                     recruitWantedNodes.Add(nd.Address);
+                if (memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem)
+                    && (mem.RecruitRow != row || (units > 0 && mem.RecruitUnits != units)))
+                {
+                    mem.RecruitRow = row;
+                    if (units > 0)
+                        mem.RecruitUnits = units;
+                    memDirty = true;
+                }
+            }
+
+            // Outposts out of the loaded area: their remembered recruit row.
+            if (!Settings.RememberAtlas)
+                return;
+            foreach (var kv in memNodes)
+            {
+                var m = kv.Value;
+                if (m.RecruitRow is not { } r || memLoaded.Contains(kv.Key) || m.State == (int)AtlasNodeState.CompletedBase)
+                    continue;
+                if (!conqRecruitByRow.TryGetValue(r, out var rec) || !conqByRow.TryGetValue(rec.Troop, out var troop))
+                    continue;
+                if (IsRecruitWanted(troop) || HasWantedAbility(troop))
+                    recruitWantedRemembered.Add(kv.Key);
             }
         }
 

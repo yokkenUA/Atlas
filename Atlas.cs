@@ -282,6 +282,7 @@ namespace Atlas
             public int Rating;              // 0..10 from config/mapratings.json, keyed by MapInfo.Name (-1 = unrated)
             public bool RitualSpecial;      // game's ritual reach-check refuses this node (dat-row category != 0)
             public bool RouteNoTransit;     // a route may END here but not pass through (locked gate / uncompleted Crux)
+            public bool ContentRemembered;  // ContentNames came from the remembered atlas (the client culled them)
         }
 
         // Locked gated node, or the uncompleted Crux of Nothingness (RitualLeagueBoss): reaching
@@ -317,6 +318,7 @@ namespace Atlas
 
         public override void OnDisable()
         {
+            this.MemorySave(force: true);
             CloseAndResetHandle();
         }
 
@@ -486,6 +488,12 @@ namespace Atlas
             }
             finally
             {
+                this.SideCaptureFrame();
+                if (castleClipPushed)
+                {
+                    castleClipPushed = false;
+                    ImGui.GetBackgroundDrawList().PopClipRect();
+                }
                 double ms = Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
                 perfDrawAvgMs = perfDrawAvgMs <= 0 ? ms : perfDrawAvgMs * 0.95 + ms * 0.05;
             }
@@ -496,8 +504,17 @@ namespace Atlas
             long tStage = Stopwatch.GetTimestamp();
             var inventoryPanel = InventoryPanel();
 
-            var isGameHelperForeground = Process.GetCurrentProcess().MainWindowHandle == GetForegroundWindow();
-            if (!Core.Process.Foreground && !isGameHelperForeground)
+            // Any window of this process counts (the overlay window that gets focus when one of our ImGui
+            // panels is clicked is not the process's MainWindowHandle; that check alone blanked the overlay
+            // until the core's foreground poll caught up -- a ~2 s flicker after clicking the Content list).
+            // Decided here from the foreground window's process, not from the core's Foreground flag:
+            // that one is polled and lags a focus switch by up to ~2 s (live 2026-12-26: the game in
+            // front while Foreground was still false). During a switch Windows briefly has no
+            // foreground window at all; the last answer is kept then.
+            var fgWnd = GetForegroundWindow();
+            if (fgWnd != 0 && GetWindowThreadProcessId(fgWnd, out uint fgPid) != 0)
+                fgOurs = fgPid == (uint)Environment.ProcessId || fgPid == Core.Process.Pid;
+            if (!fgOurs)
             {
                 DiagGate("game window not in foreground");
                 return;
@@ -508,6 +525,7 @@ namespace Atlas
             // Conquerors battle planner: own window + foreground draw list, independent of the atlas.
             DrawConquerorsPlanner();
             DrawConquerorsTeam();
+            DrawConquerorsEncounter();
             DrawFactionDiagnostics();
 
             // Auto map-name language: re-slice the content/name overlays live if the GH UI language
@@ -527,17 +545,60 @@ namespace Atlas
 
             var atlasPanelAddr = GetAtlasPanelAddress();
             var atlasUi = atlasPanelAddr == IntPtr.Zero ? default : Read<UiElement>(atlasPanelAddr);
+            // The game hides its node list for 50..160 ms now and then while the atlas stays open
+            // (live 2026-12-26, game in front). Keep drawing off the list seen visible within the
+            // last 350 ms instead of blanking the overlay; a closed atlas just lingers that long.
+            long nowTicks = Stopwatch.GetTimestamp();
+            if (atlasUi.IsVisible)
+            {
+                atlasLastVisibleAddr = atlasPanelAddr;
+                atlasLastVisibleTicks = nowTicks;
+            }
+            else if (atlasLastVisibleAddr != IntPtr.Zero && nowTicks - atlasLastVisibleTicks < Stopwatch.Frequency * 35 / 100)
+            {
+                var keep = Read<UiElement>(atlasLastVisibleAddr);
+                if (keep.Length > 0)
+                {
+                    atlasPanelAddr = atlasLastVisibleAddr;
+                    atlasUi = keep;
+                    atlasGrace = true;
+                }
+            }
             diagAtlasPanelAddr = atlasPanelAddr;
             diagAtlasPanelFlags = atlasUi.UiElementBase.Flags;
-            if (!atlasUi.IsVisible)
+            bool grace = atlasGrace;
+            atlasGrace = false;
+            if (!atlasUi.IsVisible && !grace)
             {
+                diagAtlasWasVisible = false;
+                this.PanAtlasClosed();
                 DiagGate(atlasPanelAddr == IntPtr.Zero ? "atlas panel not found (address 0)" : "atlas panel found but not visible");
                 return;
             }
 
+            diagAtlasWasVisible = true;
+
             // Split only once the atlas is known to be open: the closed-atlas exit above is the common
             // per-frame path and used to leave the background list split without a ChannelsMerge.
             var drawList = ImGui.GetBackgroundDrawList();
+
+            // Faction castle list open: keep the overlay off it but not off the rest of the atlas --
+            // clip to the largest free screen strip beside it (pushed before the split so every
+            // channel inherits it; popped in DrawUI's finally, whichever return is taken).
+            if (this.CastlesWindowRect(out var castleMin, out var castleMax))
+            {
+                var ds = ImGui.GetIO().DisplaySize;
+                (Vector2 A, Vector2 B)[] strips =
+                {
+                    (Vector2.Zero, new Vector2(castleMin.X, ds.Y)),
+                    (new Vector2(castleMax.X, 0f), ds),
+                    (Vector2.Zero, new Vector2(ds.X, castleMin.Y)),
+                    (new Vector2(0f, castleMax.Y), ds),
+                };
+                var best = strips.OrderByDescending(r => MathF.Max(0f, r.B.X - r.A.X) * MathF.Max(0f, r.B.Y - r.A.Y)).First();
+                drawList.PushClipRect(best.A, Vector2.Max(best.A, best.B), true);
+                castleClipPushed = true;
+            }
 
             drawList.ChannelsSplit(4);
 
@@ -561,6 +622,7 @@ namespace Atlas
                 drawList.ChannelsMerge();
                 return;
             }
+
 
             // Node positions/connections come from the live UI tree + the panel's edge list
             // (panel+0x5A8); the 0.4.x inline vectors at +0x510/+0x528 no longer apply.
@@ -638,6 +700,7 @@ namespace Atlas
                 RecordRefreshTime(Stopwatch.GetElapsedTime(t0).TotalMilliseconds);
             }
             nodesOnScreen.Clear();   // refilled by this frame's node pass; read by the next refresh
+            this.PanTick();          // atlas navigation (a drag step + the arrival ring)
             tStage = Stopwatch.GetTimestamp();
 
             // RE ground-truth collector for the deterministic Rite-mod roll (see poe2/Ritual.md).
@@ -943,10 +1006,11 @@ namespace Atlas
                     string ritualPredText = null;
                     bool ritualCand = Settings.ShowRitualPrediction
                         && this.ritualPredictions.TryGetValue(nd.GridPosition, out ritualPredText);
-                    // 1.0c-patch map next to a player hideout: its warning outline must stay visible.
-                    bool hoBug = hoBugNodes.Count > 0 && hoBugNodes.Contains(nd.Address);
                     // Placement mode: nothing but the best pick's cluster, which no hide toggle culls.
                     bool hoPickNode = hoPickActive && hoPickCluster.Contains(nd.Address);
+                    // 1.0c-patch map next to a player hideout: the BUGGED outline only while choosing
+                    // where to place the hideout reward (user request 2026-12-26), not on the plain atlas.
+                    bool hoBug = hoPickActive && hoBugNodes.Count > 0 && hoBugNodes.Contains(nd.Address);
                     if (hoPickActive && !hoPickNode)
                         continue;
                     bool hoKeep = hoBug || hoPickNode;
@@ -1638,9 +1702,14 @@ namespace Atlas
             if (wantPlanner)
                 this.DrawPlannerWindow();
 
-            this.DrawHideoutWindow();
+            if (!castleClipPushed)   // the Hideouts / Content tabs and panels sit where the castle list is
+            {
+                this.DrawHideoutWindow();
+                this.DrawContentWindow();
+            }
             DiagGate(null);
             this.DrawFactionPanel();
+            this.DrawCastleMinimap();
             PerfMark("frame: g windows", tStage);
         }
 
@@ -1699,6 +1768,7 @@ namespace Atlas
             if (!shipsScanned)
                 this.RefreshShipCache(atlasUi, atlasCount);
             PerfMark("refresh: ships", t0);
+            this.MemoryAfterRefresh();
             nodeCacheStamp++;
         }
 
@@ -2368,7 +2438,11 @@ namespace Atlas
             while (queue.Count > 0)
             {
                 var cur = queue.Dequeue();
-                foreach (var nb in graph[cur])
+                // A neighbour may have no entry of its own (the Content tab merges remembered links,
+                // which can point at nodes neither loaded nor remembered): a dead end, not a crash.
+                if (!graph.TryGetValue(cur, out var nbs))
+                    continue;
+                foreach (var nb in nbs)
                 {
                     if (blocked.Contains(nb) || !visited.Add(nb))
                         continue;
@@ -5853,6 +5927,12 @@ namespace Atlas
             return addr;
         }
 
+        private bool diagAtlasWasVisible;
+        private bool fgOurs = true;            // the game or GameHelper is in front (last known)
+        private IntPtr atlasLastVisibleAddr;   // node list seen visible last (grace for the game's brief hides)
+        private long atlasLastVisibleTicks;
+        private bool atlasGrace;
+
         private bool? panelLastHitController;   // layout of the last successful panel walk (null = none yet)
         private long panelFallbackNextTicks;    // earliest Stopwatch tick for the next fallback-layout walk
 
@@ -5862,7 +5942,17 @@ namespace Atlas
             return addr == IntPtr.Zero ? default : Read<UiElement>(addr);
         }
 
+        // The node list itself must be visible on the first walk: the client keeps a second, hidden
+        // node list (live 2026-12-26, two addresses alternating) whose parked nodes don't move with
+        // the view; returning it blanked the overlay for a few frames and froze navigation. Only
+        // when no visible list exists anywhere is a hidden one accepted (atlas closing).
         private static IntPtr WalkFp(IntPtr parentAddr, uint[] fps, int gateStep, int step)
+        {
+            var hit = WalkFp(parentAddr, fps, gateStep, step, true);
+            return hit != IntPtr.Zero ? hit : WalkFp(parentAddr, fps, gateStep, step, false);
+        }
+
+        private static IntPtr WalkFp(IntPtr parentAddr, uint[] fps, int gateStep, int step, bool visibleLeaf)
         {
             // Terminal step: the fp triplet Panel→Gate→NodeList is NOT unique to the endgame
             // atlas — the campaign world-map screen has a same-shaped visible branch whose leaf
@@ -5870,7 +5960,7 @@ namespace Atlas
             // byte at +0x637) off that stranger container yields garbage (planner window popping
             // up on an act map). A real atlas node list is recognized by its children.
             if (step == fps.Length)
-                return HasAtlasNodeChild(parentAddr) ? parentAddr : IntPtr.Zero;
+                return HasAtlasNodeChild(parentAddr) && (!visibleLeaf || Read<UiElement>(parentAddr).IsVisible) ? parentAddr : IntPtr.Zero;
 
             var parent = Read<UiElement>(parentAddr);
             int n = parent.Length;
@@ -5899,7 +5989,7 @@ namespace Atlas
                     if (step == gateStep && !visible)
                         continue;
 
-                    var deeper = WalkFp(childAddr, fps, gateStep, step + 1);
+                    var deeper = WalkFp(childAddr, fps, gateStep, step + 1, visibleLeaf);
                     if (deeper != IntPtr.Zero)
                         return deeper;
                 }
@@ -6604,6 +6694,9 @@ namespace Atlas
 
         [DllImport("user32.dll")]
         private static extern nint GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(nint hWnd, out uint processId);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr hObject);

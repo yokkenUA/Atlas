@@ -5,6 +5,7 @@
     using System.Linq;
     using System.Numerics;
     using GameHelper.Utils;
+    using GameOffsets.Natives;
     using ImGuiNET;
 
     // Settings page, laid out like LootTracker: sections ordered by how often they are used, each
@@ -101,18 +102,20 @@
         private int findOpenMaps;          // not-completed map nodes the counts are taken over
         private int findFoundMaps;         // nodes matching the current search + content selection
         private string findFoundKey = null;
+        // Matching maps (grid, name, loaded in the client now) for the navigation buttons.
+        private readonly List<(StdTuple2D<int> Grid, string Name, bool Loaded, string[] Contents, byte Biome)> findTargets = new();
 
         private readonly Dictionary<byte, int> findBiomeCounts = new();
-        // Counts under the current selection (shown while anything is ticked): per content = maps that
-        // match the selection AND have it; per biome = maps of that biome with all ticked content
-        // (biomes OR together, so the biome selection itself doesn't narrow the biome counts).
+        // Counts under the current selection (shown while anything is ticked): per content = maps of the
+        // ticked biomes that have it; per biome = maps of that biome with any ticked content (both
+        // biomes and contents OR together, so neither selection narrows its own counts).
         private readonly Dictionary<string, int> findFacetCounts = new(StringComparer.Ordinal);
         private readonly Dictionary<byte, int> findFacetBiomeCounts = new();
 
         private bool FindActive => Settings.FindContents is { Count: > 0 } || Settings.FindBiomes is { Count: > 0 };
 
         // A node matches the selection when it is of one of the selected biomes (if any) and carries
-        // EVERY selected content (chips narrow).
+        // ANY of the selected contents (if any): biomes AND (content OR content OR ...).
         private bool MatchesFind(string[] contentNames, byte biomeId, bool ignoreBiomes = false)
         {
             if (!ignoreBiomes && Settings.FindBiomes is { Count: > 0 } && !Settings.FindBiomes.Contains(biomeId))
@@ -122,9 +125,9 @@
             if (contentNames is not { Length: > 0 })
                 return false;
             foreach (var want in Settings.FindContents)
-                if (Array.IndexOf(contentNames, want) < 0)
-                    return false;
-            return true;
+                if (Array.IndexOf(contentNames, want) >= 0)
+                    return true;
+            return false;
         }
 
         // Real content names only: the node data also yields placeholders the picker must not list —
@@ -146,13 +149,13 @@
                 findCounts.Clear();
                 findBiomeCounts.Clear();
                 findOpenMaps = 0;
-                foreach (var nd in nodeCache)
+                foreach (var nd in FindPool())
                 {
                     if (nd.State == AtlasNodeState.CompletedBase || !nd.Drawable)
                         continue;
                     findOpenMaps++;
-                    findBiomeCounts[nd.BiomeId] = findBiomeCounts.TryGetValue(nd.BiomeId, out var bc) ? bc + 1 : 1;
-                    if (nd.ContentNames is not { Length: > 0 } names)
+                    findBiomeCounts[nd.Biome] = findBiomeCounts.TryGetValue(nd.Biome, out var bc) ? bc + 1 : 1;
+                    if (nd.Contents is not { Length: > 0 } names)
                         continue;
                     foreach (var n in names)
                         if (IsPickableContent(n))
@@ -168,24 +171,27 @@
             findFoundMaps = 0;
             findFacetCounts.Clear();
             findFacetBiomeCounts.Clear();
-            foreach (var nd in nodeCache)
+            findTargets.Clear();
+            foreach (var nd in FindPool())
             {
                 if (nd.State == AtlasNodeState.CompletedBase || !nd.Drawable)
                     continue;
-                if (FindActive && MatchesFind(nd.ContentNames, nd.BiomeId, ignoreBiomes: true))
+                if (FindActive)
                 {
-                    findFacetBiomeCounts[nd.BiomeId] = findFacetBiomeCounts.TryGetValue(nd.BiomeId, out var fb) ? fb + 1 : 1;
-                    if ((Settings.FindBiomes.Count == 0 || Settings.FindBiomes.Contains(nd.BiomeId))
-                        && nd.ContentNames is { Length: > 0 } fnames)
+                    if (MatchesFind(nd.Contents, nd.Biome, ignoreBiomes: true))
+                        findFacetBiomeCounts[nd.Biome] = findFacetBiomeCounts.TryGetValue(nd.Biome, out var fb) ? fb + 1 : 1;
+                    if ((Settings.FindBiomes.Count == 0 || Settings.FindBiomes.Contains(nd.Biome))
+                        && nd.Contents is { Length: > 0 } fnames)
                         foreach (var n in fnames)
                             if (IsPickableContent(n))
                                 findFacetCounts[n] = findFacetCounts.TryGetValue(n, out var fc) ? fc + 1 : 1;
                 }
-                if (terms.Count > 0 && !NodeMatchesTerms(nd.MapName, nd.ContentNames, terms))
+                if (terms.Count > 0 && !NodeMatchesTerms(nd.Name, nd.Contents, terms))
                     continue;
-                if (!MatchesFind(nd.ContentNames, nd.BiomeId))
+                if (!MatchesFind(nd.Contents, nd.Biome))
                     continue;
                 findFoundMaps++;
+                findTargets.Add((nd.Grid, nd.Name, nd.Loaded, nd.Contents, nd.Biome));
             }
             findFoundKey = searchKey;
         }
@@ -375,8 +381,11 @@
                 filtering
                     ? this.LF("atlas.find.found", "{0} maps found", findFoundMaps)
                     : this.LF("atlas.find.open_maps", "{0} maps not completed on this Atlas", findOpenMaps));
-            Hint("atlas.find.hint",
-                "Click a content type to show only the maps that have it (several = maps with all of them); click again to remove it. Counts skip completed maps.");
+            Hint("atlas.find.hint_any",
+                "Click a content type to show only the maps that have it (several = maps with any of them); click again to remove it. Counts skip completed maps.");
+            if (filtering)
+                this.DrawFindNav();
+            this.DrawMemoryRow();
 
             DrawFindBiomes();
 

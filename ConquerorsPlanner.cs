@@ -32,6 +32,21 @@ namespace Atlas
 
         private const int Blocked = -2;   // slot reserved by the game (siege weapon), never planned
 
+        // NeverRemoved stacks stand in row 1 (front); row 0 only when every other row-1 slot is theirs
+        // or reserved.
+        private static bool NrRowOk(ConqRosterStack[] roster, int[] cell, int cols)
+        {
+            bool nrBack = false;
+            for (int s = 0; s < cols && s < cell.Length; s++)
+                if (cell[s] >= 0 && roster[cell[s]].T.NeverRemoved) { nrBack = true; break; }
+            if (!nrBack)
+                return true;
+            for (int s = cols; s < cell.Length; s++)
+                if (cell[s] != Blocked && (cell[s] < 0 || !roster[cell[s]].T.NeverRemoved))
+                    return false;
+            return true;
+        }
+
         // blockedSlot = row * cols + col reserved for the siege weapon, or -1.
         public static ConqPlanResult Plan(ConqRosterStack[] roster, ConqStackAt[] enemy, int cols, int blockedSlot, CancellationToken ct)
         {
@@ -42,12 +57,14 @@ namespace Atlas
             if (blockedSlot >= 0 && blockedSlot < slots)
                 cell[blockedSlot] = Blocked;
 
-            // Greedy start: strongest stacks first into the slot matching their preferred location.
-            var order = Enumerable.Range(0, roster.Length).OrderByDescending(i => roster[i].TotalPower).ToList();
+            // Greedy start: NeverRemoved stacks first (front row), then the strongest into the slot
+            // matching their preferred location.
+            var order = Enumerable.Range(0, roster.Length)
+                .OrderByDescending(i => roster[i].T.NeverRemoved).ThenByDescending(i => roster[i].TotalPower).ToList();
             foreach (int i in order)
             {
                 int loc = roster[i].T.Location;
-                int wantRow = loc == 0 || loc == 2 ? 1 : 0;
+                int wantRow = roster[i].T.NeverRemoved || loc == 0 || loc == 2 ? 1 : 0;
                 bool wantSide = loc == 0 || loc == 1;
                 int pick = -1;
                 for (int pass = 0; pass < 3 && pick < 0; pass++)
@@ -87,17 +104,19 @@ namespace Atlas
                     {
                         if (cell[b] == Blocked || cell[a] == cell[b]) continue;
                         (cell[a], cell[b]) = (cell[b], cell[a]);
-                        double v = Eval(cell);
+                        double v = NrRowOk(roster, cell, cols) ? Eval(cell) : double.NegativeInfinity;
                         if (v > best + 1e-9) { best = v; improved = true; }
                         else (cell[a], cell[b]) = (cell[b], cell[a]);
                     }
                     if (improved) break;
-                    // replace the slot's stack with an unplaced one (or drop it)
+                    // replace the slot's stack with an unplaced one (or drop it); NeverRemoved stays
                     int old = cell[a];
+                    if (old >= 0 && roster[old].T.NeverRemoved)
+                        continue;
                     foreach (int u in unplaced)
                     {
                         cell[a] = u;
-                        double v = Eval(cell);
+                        double v = NrRowOk(roster, cell, cols) ? Eval(cell) : double.NegativeInfinity;
                         if (v > best + 1e-9) { best = v; improved = true; break; }
                     }
                     if (improved) break;
@@ -105,7 +124,7 @@ namespace Atlas
                     if (old >= 0)
                     {
                         cell[a] = -1;
-                        double v = Eval(cell);
+                        double v = NrRowOk(roster, cell, cols) ? Eval(cell) : double.NegativeInfinity;
                         if (v > best + 1e-9) { best = v; improved = true; }
                         else cell[a] = old;
                     }

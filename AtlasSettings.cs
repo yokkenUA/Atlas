@@ -33,6 +33,9 @@ namespace Atlas
 
         /// <summary>Re-read only changed / on-screen atlas nodes each refresh (see Atlas.RefreshNodeCacheIncremental).</summary>
         public bool IncrementalNodeCache = true;
+
+        /// <summary>Remember every atlas node seen (per character) and use it for culled content, counts and navigation.</summary>
+        public bool RememberAtlas = true;
         public bool DrawLinesSearchQuery = true;
         public float DrawSearchInRange = 1.0f;
 
@@ -86,12 +89,21 @@ namespace Atlas
         public int FactionRefreshMinutes = 30;    // API poll period, 5..60 in steps of 5
         // Window position once the user drags it; null = auto (pinned beside the XP bar like LootTracker).
         public Vector2? FactionPanelPos = null;
+        // Castle minimap (all castles of the league from the same API, beside the atlas close button).
+        public bool ShowCastleMinimap = true;
+        public bool CastleMinimapCollapsed = false;
         // Conquerors battle planner (Battlefield: suggested placement window + army-card slot labels).
         public bool ConquerorsPlanner = true;
         public bool ConquerorsCardLabels = true;
         public bool ConquerorsShowWindow = false;
         // Army window: recommend the best 8 stacks out of army + reserve (cards marked take/drop).
         public bool ConquerorsTeam = true;
+        // Atlas attack window: counter-pick the army against the shown enemy (notice + army window marks).
+        public bool ConquerorsCounterPick = true;
+        // Army power at the last atlas battle entries, per league (newest last, at most 5). New battlefields
+        // get the average of the last 5 (game rule, user).
+        public Dictionary<string, List<long>> ConquerorsBattlePowers = new();
+        public int ConquerorsCounterMarginPct = 10;   // 0..50, safety margin on the enemy stack sizes
         // Planner window position once dragged; null = beside the army panel.
         public Vector2? ConquerorsWindowPos = null;
         // Recruitment Outposts on the atlas: table in the Factions tab + troop label on the node itself.
