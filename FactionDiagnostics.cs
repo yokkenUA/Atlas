@@ -22,7 +22,6 @@ namespace Atlas
         // ── state written by the pipeline ──────────────────────────────────────────────
         private string diagAtlasGate = "atlas pass never ran";
         private long diagAtlasGateTicks;
-        private long diagFactionPanelTicks;
         private string factionDiagUrl;
         private DateTime? factionDiagAt;
         private int factionDiagAttempts;
@@ -35,7 +34,7 @@ namespace Atlas
 
         private enum DiagLevel { Ok, Warn, Fail, Info }
 
-        // null = the atlas pass reached the windows stage (faction window drawn this frame).
+        // null = the atlas pass reached the windows stage (windows drawn this frame).
         private void DiagGate(string exitReason)
         {
             diagAtlasGate = exitReason;
@@ -146,16 +145,14 @@ namespace Atlas
 
         private void DiagSectionAtlasGate()
         {
-            DiagHeader("1. Atlas pass (faction window + outposts are drawn from it)");
+            DiagHeader("1. Atlas pass (castle minimap + outposts are drawn from it)");
             if (ConqInBattleArea())
                 Diag(DiagLevel.Info, "you are in a Conquerors battle area: the atlas can't be opened here, so this section always reads \"closed\" — "
-                    + "check sections 6-7 here; for the faction window / outposts, open the atlas outside the battle");
+                    + "check sections 6-7 here; for the castle minimap / outposts, open the atlas outside the battle");
             if (diagAtlasGate == null)
                 Diag(DiagLevel.Ok, "reached the windows stage (" + DiagAgo(diagAtlasGateTicks) + ")");
             else
                 Diag(DiagLevel.Info, "stopped early: " + diagAtlasGate + " (" + DiagAgo(diagAtlasGateTicks) + ") — normal when the atlas is closed");
-            if (Settings.ShowFactionPanel)
-                Diag(diagFactionPanelTicks != 0 ? DiagLevel.Ok : DiagLevel.Warn, "faction window last drawn: " + DiagAgo(diagFactionPanelTicks));
             Diag(DiagLevel.Info, "nodes in cache " + nodeCache.Count + ", cache stamp " + nodeCacheStamp);
 
             DiagAtlasWalk();
@@ -370,7 +367,7 @@ namespace Atlas
         private void DiagSectionDetect()
         {
             DiagHeader("2. Settings + Conquerors plugin detection");
-            Diag(DiagLevel.Info, $"settings: faction window={YN(Settings.ShowFactionPanel)} compact={YN(Settings.FactionPanelCompact)}, " +
+            Diag(DiagLevel.Info, $"settings: castle minimap={YN(Settings.ShowCastleMinimap)}, " +
                 $"planner={YN(Settings.ConquerorsPlanner)} (window={YN(Settings.ConquerorsShowWindow)} card labels={YN(Settings.ConquerorsCardLabels)}), " +
                 $"army recommendation={YN(Settings.ConquerorsTeam)}, outpost labels={YN(Settings.RecruitMapLabels)}");
             bool enabled = ConqPluginIsEnabled();
@@ -406,9 +403,9 @@ namespace Atlas
         private void DiagSectionFactionApi()
         {
             DiagHeader("4. Faction standings (web API)");
-            if (!Settings.ShowFactionPanel)
+            if (!Settings.ShowCastleMinimap)
             {
-                Diag(DiagLevel.Info, "faction window is switched off — no requests");
+                Diag(DiagLevel.Info, "castle minimap is switched off — no requests");
                 return;
             }
             string url, http, shape, snippet, error, leagueFetched;

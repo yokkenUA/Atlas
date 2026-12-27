@@ -11,8 +11,8 @@ namespace Atlas
     using System.Linq;
     using System.Numerics;
 
-    // Castle minimap: every castle of the league (GGG endgame-castles API, the same fetch as the
-    // faction window) laid out like the website's Live Map, in a collapsible window just right of the
+    // Castle minimap: every castle of the league (GGG endgame-castles API, fetched in the background;
+    // FactionPanel.cs) laid out like the website's Live Map, in a collapsible window just right of the
     // atlas close button. Zooming the atlas out is not enough to see them all.
     //
     // The API gives each castle its atlas block (block_x / block_y). Measured live 2026-12-26: our
@@ -114,9 +114,10 @@ namespace Atlas
         // Seen castles from the loaded + remembered nodes; rebuilt when either changes.
         private void RefreshCastleSeen()
         {
-            if (castleSeenStamp == nodeCacheStamp && castleSeenMem == memNodes.Count)
+            int vs = this.ViewStamp;
+            if (castleSeenStamp == vs)
                 return;
-            castleSeenStamp = nodeCacheStamp;
+            castleSeenStamp = vs;
             castleSeenMem = memNodes.Count;
             castleSeen.Clear();
 

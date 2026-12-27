@@ -411,8 +411,21 @@ namespace Atlas
 
         // Runs on the node-cache interval. Only the (few) hideout nodes are read; the BFS for the
         // "maps away" column is done only while the window is open.
+        private string hoRefreshKey;
+        private long hoRefreshAt;
+
         private void RefreshHideoutCache(IntPtr atlasPanelAddr)
         {
+            // Re-read only when the atlas (cache stamp) or what shapes the list changed; a slow timer
+            // still catches anything else. A big atlas has hundreds of hideouts, several reads each.
+            string key = string.Concat(nodeCacheStamp.ToString(System.Globalization.CultureInfo.InvariantCulture), "|",
+                atlasPanelAddr.ToString(), "|", Settings.ShowHideoutRewardsWindow ? "w" : "-", Settings.ShowHideoutRewardLabels ? "l" : "-",
+                Settings.RememberAtlas ? "m" : "-", Settings.HideoutAlertsEnabled ? "a" : "-", string.Join("\u0001", Settings.HideoutAlerts ?? new List<string>()));
+            long now = Environment.TickCount64;
+            if (key == hoRefreshKey && now - hoRefreshAt < 10_000)
+                return;
+            hoRefreshKey = key;
+            hoRefreshAt = now;
             hideoutCache.Clear();
             if (!this.HideoutFeatureOn)
                 return;
@@ -444,11 +457,11 @@ namespace Atlas
                     entry.Reward = "?";
                 entry.Alert = this.IsAlertReward(entry.Reward, entry.RewardKey);
                 hideoutCache.Add(entry);
-                if (memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem)
+                if (entry.Reward != "?" && memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem)
                     && (mem.HoOwner != entry.Owner || mem.HoReward != entry.Reward || mem.HoKey != entry.RewardKey))
                 {
                     (mem.HoOwner, mem.HoReward, mem.HoKey) = (entry.Owner, entry.Reward, entry.RewardKey);
-                    memDirty = true;
+                    this.MemChanged();
                 }
             }
 
@@ -474,23 +487,8 @@ namespace Atlas
             if (hideoutCache.Count == 0 || !Settings.ShowHideoutRewardsWindow)
                 return;
 
-            var live = GetConnectionGraph(atlasPanelAddr);
-            this.MemoryLearnEdges(live);
-            var graph = this.MergedGraph(live);
-            var sources = new HashSet<StdTuple2D<int>>(GridEq);
-            var blocked = new HashSet<StdTuple2D<int>>(GridEq);
-            var noTransit = new HashSet<StdTuple2D<int>>(GridEq);
-            foreach (var nd in nodeCache)
-            {
-                if (nd.RouteNoTransit)
-                    noTransit.Add(nd.GridPosition);
-                if (nd.State == AtlasNodeState.AccessibleNow)
-                    sources.Add(nd.GridPosition);
-                else if (nd.State == AtlasNodeState.Failed)
-                    blocked.Add(nd.GridPosition);
-            }
-
-            var cameFrom = MultiSourceBfs(graph, sources, blocked, noTransit);
+            // Same whole-atlas route tree as the Content tab (rebuilt only when the atlas changed).
+            var (cameFrom, sources) = this.PoolRouteTree();
             foreach (var h in hideoutCache)
             {
                 var path = PathFromAccessible(h.Grid, cameFrom, sources);

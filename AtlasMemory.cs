@@ -37,6 +37,8 @@ namespace Atlas
             public string HoSeen { get; set; }     // "owner|reward" once listed in the opened Hideouts panel
             public int? RecruitRow { get; set; }   // recruitment outpost: recruit row byte + units left
             public int? RecruitUnits { get; set; }
+
+            public RememberedNode Clone() => (RememberedNode)this.MemberwiseClone();
         }
 
         private sealed class AtlasMemoryFile
@@ -56,6 +58,87 @@ namespace Atlas
         private bool memDirty;
         private long memNextSave;
         private string memError;
+        private int memAbsent;                       // remembered maps the game has not loaded now
+        private System.Threading.Tasks.Task memSaveTask;
+
+        // Stamp for the views derived from the whole node pool (Maps content counts, Content list,
+        // castles): follows nodeCacheStamp, but at most every ViewStampMs, so panning over a big atlas
+        // (the loaded set changes every refresh) doesn't rebuild them three times a second.
+        private const long ViewStampMs = 750;
+        private int viewStamp;
+        private int viewStampSrc = int.MinValue;
+        private long viewStampAt;
+
+        // Version of the remembered FACTS (a node first seen, its state / content / links / recruit /
+        // hideout reward). The game loading or unloading nodes while you pan changes none of them, so
+        // the views built on it (Maps content counts, the Content list and its routes, hideout
+        // distances, castles) are not rebuilt by panning at all: only when the atlas really changed.
+        private int memVersion;
+
+        private void MemChanged()
+        {
+            memDirty = true;
+            memVersion++;
+        }
+
+        // What the whole-pool views follow: the memory version, or the live cache stamp when the
+        // atlas is not remembered (then the loaded set is all there is). Throttled to ViewStampMs:
+        // exploring new ground adds nodes on every refresh.
+        private int ViewSource => Settings.RememberAtlas && memCharacter.Length > 0 ? memVersion : -1 - nodeCacheStamp;
+
+        private int ViewStamp
+        {
+            get
+            {
+                long now = Environment.TickCount64;
+                int src = this.ViewSource;
+                if (viewStampSrc != src && now - viewStampAt >= ViewStampMs)
+                {
+                    viewStampSrc = src;
+                    viewStampAt = now;
+                    viewStamp++;
+                }
+
+                return viewStamp;
+            }
+        }
+
+        // Is this grid loaded by the game now (checked when drawn, so panning needs no rebuild).
+        private bool GridLoaded(StdTuple2D<int> g) => !Settings.RememberAtlas || memLoaded.Contains((g.X, g.Y));
+
+        // Routes over the whole known atlas: one multi-source BFS from every accessible map (loaded or
+        // remembered) over the live + remembered links, rebuilt once per ViewStamp. A completed map
+        // moves the frontier and so can change many routes at once; a full BFS over the pool is one
+        // cheap pass per real change, cheaper and safer than patching the tree.
+        private int poolRouteStamp = -1;
+        private Dictionary<StdTuple2D<int>, StdTuple2D<int>> poolCameFrom = new(GridEq);
+        private HashSet<StdTuple2D<int>> poolSources = new(GridEq);
+
+        private (Dictionary<StdTuple2D<int>, StdTuple2D<int>> CameFrom, HashSet<StdTuple2D<int>> Sources) PoolRouteTree()
+        {
+            int vs = this.ViewStamp;
+            if (vs == poolRouteStamp)
+                return (poolCameFrom, poolSources);
+            poolRouteStamp = vs;
+            var live = diagAtlasPanelAddr != IntPtr.Zero ? GetConnectionGraph(diagAtlasPanelAddr) : null;
+            var graph = this.MergedGraph(live);
+            var sources = new HashSet<StdTuple2D<int>>(GridEq);
+            var blocked = new HashSet<StdTuple2D<int>>(GridEq);
+            var noTransit = new HashSet<StdTuple2D<int>>(GridEq);
+            foreach (var (nd, loaded) in PoolNodes())
+            {
+                if (loaded ? nd.RouteNoTransit : IsRouteNoTransit(false, nd.State, nd.InternalId))
+                    noTransit.Add(nd.GridPosition);
+                if (nd.State == AtlasNodeState.AccessibleNow)
+                    sources.Add(nd.GridPosition);
+                else if (nd.State == AtlasNodeState.Failed)
+                    blocked.Add(nd.GridPosition);
+            }
+
+            poolCameFrom = MultiSourceBfs(graph, sources, blocked, noTransit);
+            poolSources = sources;
+            return (poolCameFrom, poolSources);
+        }
 
         private string MemoryPath(string character)
         {
@@ -119,7 +202,7 @@ namespace Atlas
             var name = ReadLeagueName();
             if (string.IsNullOrEmpty(name) || name == memCharacter)
                 return;
-            this.MemorySave();
+            this.MemorySave(force: true);
             memNodes.Clear();
             memLoaded.Clear();
             memCharacter = name;
@@ -136,7 +219,7 @@ namespace Atlas
                     path = ch == null ? null : MemoryPath(ch);
                     if (path == null || !File.Exists(path))
                         return;
-                    memDirty = true;   // write it out under the league name
+                    memDirty = true;   // write it out under the league name (no fact changed)
                 }
 
                 var file = JsonConvert.DeserializeObject<AtlasMemoryFile>(File.ReadAllText(path));
@@ -159,34 +242,59 @@ namespace Atlas
             }
         }
 
-        private void MemorySave(bool force = false)
+        // The JSON of a big atlas (15k+ maps) takes long enough to stall a frame, so it is written on
+        // a worker thread from a snapshot (shallow copies: the arrays in a node are replaced, never
+        // changed in place). One save at a time; `wait` (plugin disable) finishes it synchronously.
+        private void MemorySave(bool force = false, bool wait = false)
         {
             if (!memDirty || memCharacter.Length == 0)
+            {
+                if (wait)
+                    memSaveTask?.Wait();
                 return;
+            }
+
             long now = Stopwatch.GetTimestamp();
             if (!force && now < memNextSave)
                 return;
+            if (memSaveTask is { IsCompleted: false })
+            {
+                if (!wait)
+                    return;   // the next call saves the newer state
+                memSaveTask.Wait();
+            }
+
             memNextSave = now + MemorySaveTicks;
-            try
+            var file = new AtlasMemoryFile
             {
-                var file = new AtlasMemoryFile
+                Version = AtlasMemoryVersion,
+                Language = memLanguage,
+                Nodes = new Dictionary<string, RememberedNode>(memNodes.Count),
+            };
+            foreach (var kv in memNodes)
+                file.Nodes[kv.Key.X.ToString(System.Globalization.CultureInfo.InvariantCulture) + ","
+                    + kv.Key.Y.ToString(System.Globalization.CultureInfo.InvariantCulture)] = kv.Value.Clone();
+            var path = MemoryPath(memCharacter);
+            memDirty = false;
+            memSaveTask = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
                 {
-                    Version = AtlasMemoryVersion,
-                    Language = memLanguage,
-                    Nodes = memNodes.ToDictionary(kv => kv.Key.X + "," + kv.Key.Y, kv => kv.Value),
-                };
-                var path = MemoryPath(memCharacter);
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                var tmp = path + ".tmp";
-                File.WriteAllText(tmp, JsonConvert.SerializeObject(file, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }));
-                File.Move(tmp, path, overwrite: true);
-                memDirty = false;
-                memError = null;
-            }
-            catch (Exception ex)
-            {
-                memError = "save: " + ex.Message;
-            }
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    var tmp = path + ".tmp";
+                    using (var sw = new StreamWriter(tmp, false, new System.Text.UTF8Encoding(false)))
+                        JsonSerializer.Create(new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }).Serialize(sw, file);
+                    File.Move(tmp, path, overwrite: true);
+                    memError = null;
+                }
+                catch (Exception ex)
+                {
+                    memError = "save: " + ex.Message;
+                    memDirty = true;
+                }
+            });
+            if (wait)
+                memSaveTask.Wait();
         }
 
         // After every node-cache rebuild: learn what is visible, fill culled content from memory.
@@ -201,7 +309,7 @@ namespace Atlas
                 foreach (var m in memNodes.Values)
                     m.Contents = Array.Empty<string>();
                 memLanguage = lang;
-                memDirty = true;
+                this.MemChanged();
             }
 
             memLoaded.Clear();
@@ -216,7 +324,7 @@ namespace Atlas
                 {
                     m = new RememberedNode { Id = nd.InternalId, Contents = Array.Empty<string>() };
                     memNodes[key] = m;
-                    memDirty = true;
+                    this.MemChanged();
                 }
 
                 if (m.Name != nd.MapName || m.Biome != nd.BiomeId || m.State != (int)nd.State)
@@ -224,23 +332,37 @@ namespace Atlas
                     m.Name = nd.MapName;
                     m.Biome = nd.BiomeId;
                     m.State = (int)nd.State;
-                    memDirty = true;
+                    this.MemChanged();
                 }
 
+                // The client culls a far node's content PIECE BY PIECE: the token vector (Breach,
+                // Ritual, mercenaries...) and the UI badges go, the raw badge vector and the map-type
+                // content stay. So a non-empty live list can still be partial: it is merged into the
+                // remembered one, never written over it. Content only leaves a map when it is completed.
                 var names = nd.ContentNames ?? Array.Empty<string>();
-                if (names.Length > 0)
+                if (nd.State == AtlasNodeState.CompletedBase)
                 {
-                    if (!names.SequenceEqual(m.Contents))
+                    if (!names.AsSpan().SequenceEqual(m.Contents))
                     {
-                        m.Contents = names.ToArray();
-                        memDirty = true;
+                        m.Contents = names.Length == 0 ? Array.Empty<string>() : names.ToArray();
+                        this.MemChanged();
                     }
                 }
-                else if (Settings.RememberAtlas && m.Contents.Length > 0 && nd.State != AtlasNodeState.CompletedBase)
+                else if (names.Length > 0 || m.Contents.Length > 0)
                 {
-                    nd.ContentNames = m.Contents;
-                    nd.ContentRemembered = true;
-                    nodeCache[i] = nd;
+                    var merged = MergeContents(m.Contents, names);
+                    if (!ReferenceEquals(merged, m.Contents))
+                    {
+                        m.Contents = merged;
+                        this.MemChanged();
+                    }
+
+                    if (Settings.RememberAtlas && merged.Length > names.Length)
+                    {
+                        nd.ContentNames = merged;
+                        nd.ContentRemembered = true;
+                        nodeCache[i] = nd;
+                    }
                 }
 
                 // Rolled map modifiers: culled with the content on far nodes (same vector).
@@ -256,7 +378,7 @@ namespace Atlas
                     if (m.Mods == null || !m.Mods.AsSpan().SequenceEqual(flat))
                     {
                         m.Mods = flat;
-                        memDirty = true;
+                        this.MemChanged();
                     }
                 }
                 else if (Settings.RememberAtlas && m.Mods is { Length: >= 2 } && nd.State != AtlasNodeState.CompletedBase)
@@ -266,26 +388,54 @@ namespace Atlas
                 }
             }
 
+            memAbsent = Math.Max(0, memNodes.Count - memLoaded.Count);
             this.MemorySave();
         }
 
-        // The live connection graph plus the remembered links of nodes the game has unloaded.
+        // Remembered content plus whatever the live read has that memory lacks. Returns the
+        // remembered array itself when nothing is new (no allocation on the common path).
+        private static string[] MergeContents(string[] remembered, string[] live)
+        {
+            int extra = 0;
+            foreach (var n in live)
+                if (Array.IndexOf(remembered, n) < 0)
+                    extra++;
+            if (extra == 0)
+                return remembered;
+            var r = new string[remembered.Length + extra];
+            remembered.CopyTo(r, 0);
+            int k = remembered.Length;
+            foreach (var n in live)
+                if (Array.IndexOf(remembered, n) < 0)
+                    r[k++] = n;
+            return r;
+        }
+
+        // The live connection graph plus every remembered link, both directions. The live edge list
+        // only holds edges between loaded nodes, so a loaded node's live neighbours never include the
+        // unloaded side of the atlas: the remembered links (of loaded nodes too) are what connects the
+        // loaded area to the remembered one, and a link stored on one end must work from the other.
         private Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> MergedGraph(Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> live)
         {
             var graph = new Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>>(GridEq);
             if (live != null)
                 foreach (var kv in live)
-                    graph[kv.Key] = kv.Value;
+                    graph[kv.Key] = new List<StdTuple2D<int>>(kv.Value);
             if (!Settings.RememberAtlas)
                 return graph;
             foreach (var kv in memNodes)
             {
-                if (kv.Value.Links is not { Length: >= 2 } links || memLoaded.Contains(kv.Key))
+                if (kv.Value.Links is not { Length: >= 2 } links)
                     continue;
-                var list = new List<StdTuple2D<int>>(links.Length / 2);
+                var a = new StdTuple2D<int>(kv.Key.X, kv.Key.Y);
                 for (int i = 0; i + 1 < links.Length; i += 2)
-                    list.Add(new StdTuple2D<int>(links[i], links[i + 1]));
-                graph[new StdTuple2D<int>(kv.Key.X, kv.Key.Y)] = list;
+                {
+                    var b = new StdTuple2D<int>(links[i], links[i + 1]);
+                    if (a.X == b.X && a.Y == b.Y)
+                        continue;
+                    AddEdge(graph, a, b);
+                    AddEdge(graph, b, a);
+                }
             }
 
             return graph;
@@ -333,7 +483,7 @@ namespace Atlas
         private void MemoryClear()
         {
             memNodes.Clear();
-            memDirty = true;
+            this.MemChanged();
             this.MemorySave(force: true);
             InvalidateNodeCache();
         }
@@ -414,7 +564,7 @@ namespace Atlas
                 var t = navOrder[navPos];
                 ImGui.TextUnformatted(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}/{1}: {2}{3}",
                     navPos + 1, navOrder.Count, t.Name,
-                    t.Loaded ? string.Empty : " (" + this.L("atlas.nav_remembered", "remembered") + ")"));
+                    this.GridLoaded(t.Grid) ? string.Empty : " (" + this.L("atlas.nav_remembered", "remembered") + ")"));
             }
 
             if (!string.IsNullOrEmpty(panStatus))
@@ -429,9 +579,8 @@ namespace Atlas
             if (!Settings.RememberAtlas)
                 return;
             ImGui.SameLine();
-            int absent = memNodes.Keys.Count(k => !memLoaded.Contains(k));
             ImGui.TextDisabled(this.LF("atlas.remember_count", "{0} maps remembered, {1} of them not loaded by the game now",
-                memNodes.Count, absent));
+                memNodes.Count, memAbsent));
             ImGui.SameLine();
             long now = Stopwatch.GetTimestamp();
             bool armed = now < memClearArmedUntil;

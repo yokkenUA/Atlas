@@ -318,7 +318,7 @@ namespace Atlas
 
         public override void OnDisable()
         {
-            this.MemorySave(force: true);
+            this.MemorySave(force: true, wait: true);
             CloseAndResetHandle();
         }
 
@@ -570,13 +570,11 @@ namespace Atlas
             atlasGrace = false;
             if (!atlasUi.IsVisible && !grace)
             {
-                diagAtlasWasVisible = false;
                 this.PanAtlasClosed();
                 DiagGate(atlasPanelAddr == IntPtr.Zero ? "atlas panel not found (address 0)" : "atlas panel found but not visible");
                 return;
             }
 
-            diagAtlasWasVisible = true;
 
             // Split only once the atlas is known to be open: the closed-atlas exit above is the common
             // per-frame path and used to leave the background list split without a ChannelsMerge.
@@ -701,6 +699,7 @@ namespace Atlas
             }
             nodesOnScreen.Clear();   // refilled by this frame's node pass; read by the next refresh
             this.PanTick();          // atlas navigation (a drag step + the arrival ring)
+            this.NearFitBeginFrame();  // grid -> screen fit for this frame's near-the-view scans
             tStage = Stopwatch.GetTimestamp();
 
             // RE ground-truth collector for the deterministic Rite-mod roll (see poe2/Ritual.md).
@@ -781,32 +780,68 @@ namespace Atlas
                 long tRoute = Stopwatch.GetTimestamp();
                 if (wantRoute)
                 {
-                    routeCenters = new Dictionary<StdTuple2D<int>, Vector2>(nodeCache.Count, GridEq);
-                    routeBlocked = new HashSet<StdTuple2D<int>>(GridEq);
-                    accessibleSet = new HashSet<StdTuple2D<int>>(GridEq);
-                    var routeNoTransit = new HashSet<StdTuple2D<int>>(GridEq);
+                    // Screen centres are needed only for nodes in/near the view: all nodes are read every
+                    // RouteFullScanFrames frames (or when the cache changed) and the ones within one panel
+                    // of the view are remembered; frames in between read just those.
+                    routeCenters = new Dictionary<StdTuple2D<int>, Vector2>(Math.Max(64, routeNearNodes.Count), GridEq);
+                    bool fullScan = ++routeScanFrame >= RouteFullScanFrames || routeNearStamp != nodeCacheStamp || routeNearNodes.Count == 0;
+                    var near = panelRect;
+                    near.Inflate(panelRect.Width, panelRect.Height);
+                    if (fullScan)
+                    {
+                        routeScanFrame = 0;
+                        routeNearStamp = nodeCacheStamp;
+                        routeNearNodes.Clear();
+                    }
+
                     foreach (var nd in nodeCache)
                     {
-                        if (nd.RouteNoTransit)
-                            routeNoTransit.Add(nd.GridPosition);
+                        if (fullScan ? !NearFitMaybeIn(nd.GridPosition, in near) : !routeNearNodes.Contains(nd.Address))
+                            continue;
                         var ub = ReadBaseCached(nd.Address);
                         var sc = ComputeScalePair(in ub);
                         var tl = GetLeafTopLeft(in ub);
                         var sz = new Vector2(ub.UnscaledSize.X * sc.X, ub.UnscaledSize.Y * sc.Y);
                         var center = tl + sz * 0.5f;
+                        if (nd.Drawable && panelRect.Contains(center.X, center.Y))
+                            this.NearFitAdd(nd.GridPosition, center);
+                        if (fullScan && near.Contains(center.X, center.Y))
+                            routeNearNodes.Add(nd.Address);
                         if (panelRect.Contains(center.X, center.Y))
                             routeCenters[nd.GridPosition] = center;
-                        if (nd.State == AtlasNodeState.Failed)
-                            routeBlocked.Add(nd.GridPosition);
-                        if (nd.State == AtlasNodeState.AccessibleNow)
-                            accessibleSet.Add(nd.GridPosition);
                     }
+
                     routeGraph = GetConnectionGraph(atlasPanelAddr);
 
                     // Routes start from the accessible frontier (nodes you can run now), NOT from the
                     // player: one multi-source BFS from all accessible nodes gives, for every target,
-                    // the shortest hop path back to its nearest accessible entry.
-                    accessibleCameFrom = MultiSourceBfs(routeGraph, accessibleSet, routeBlocked, routeNoTransit);
+                    // the shortest hop path back to its nearest accessible entry. The atlas only changes
+                    // with the cache, so the sets and the BFS are rebuilt per cache stamp, not per frame.
+                    if (routeBfsStamp != nodeCacheStamp || routeBfsGraph != routeGraph)
+                    {
+                        routeBfsStamp = nodeCacheStamp;
+                        routeBfsGraph = routeGraph;
+                        var blockedSet = new HashSet<StdTuple2D<int>>(GridEq);
+                        var accSet = new HashSet<StdTuple2D<int>>(GridEq);
+                        var noTransit = new HashSet<StdTuple2D<int>>(GridEq);
+                        foreach (var nd in nodeCache)
+                        {
+                            if (nd.RouteNoTransit)
+                                noTransit.Add(nd.GridPosition);
+                            if (nd.State == AtlasNodeState.Failed)
+                                blockedSet.Add(nd.GridPosition);
+                            if (nd.State == AtlasNodeState.AccessibleNow)
+                                accSet.Add(nd.GridPosition);
+                        }
+
+                        routeBfsBlocked = blockedSet;
+                        routeBfsAccessible = accSet;
+                        routeBfsCameFrom = MultiSourceBfs(routeGraph, accSet, blockedSet, noTransit);
+                    }
+
+                    routeBlocked = routeBfsBlocked;
+                    accessibleSet = routeBfsAccessible;
+                    accessibleCameFrom = routeBfsCameFrom;
                     routeReady = accessibleSet.Count > 0;
 
                     // Anchor at the "you are here" marker (it renders on the current map node):
@@ -880,7 +915,7 @@ namespace Atlas
                         }
                         foreach (var nd in nodeCache)
                         {
-                            if (!fullScan && !graphNearNodes.Contains(nd.Address))
+                            if (fullScan ? !NearFitMaybeIn(nd.GridPosition, in near) : !graphNearNodes.Contains(nd.Address))
                                 continue;
                             var ub = ReadBaseCached(nd.Address);
                             var sc = ComputeScalePair(in ub);
@@ -1034,7 +1069,8 @@ namespace Atlas
                     // and the ancestor walk in GetLeafTopLeft is O(1) via the per-frame parentOffsetCache.
                     // A node that is no route target and sits far off screen only gets culled below,
                     // so its position read is skipped except on the periodic full scan (see passNear).
-                    if (!passFullScan && !routeTarget && !ritualCand && !hoKeep && !passNearNodes.Contains(nd.Address))
+                    if (!routeTarget && !ritualCand && !hoKeep
+                        && (passFullScan ? !NearFitMaybeIn(nd.GridPosition, in passNear) : !passNearNodes.Contains(nd.Address)))
                         continue;
                     var uiBase = ReadBaseCached(nd.Address);
                     var nodeScale = ComputeScalePair(in uiBase);
@@ -1042,6 +1078,8 @@ namespace Atlas
                     var nodeSize = new Vector2(uiBase.UnscaledSize.X * nodeScale.X,
                                                uiBase.UnscaledSize.Y * nodeScale.Y);
                     var nodeCenter = nodeTopLeft + nodeSize * 0.5f;
+                    if (panelRect.Contains(nodeCenter.X, nodeCenter.Y))
+                        this.NearFitAdd(nd.GridPosition, nodeCenter);
                     if (coarseBounds.Contains(nodeCenter.X, nodeCenter.Y))
                         nodesOnScreen.Add(nd.Address);
                     if (passFullScan && passNear.Contains(nodeCenter.X, nodeCenter.Y))
@@ -1708,7 +1746,6 @@ namespace Atlas
                 this.DrawContentWindow();
             }
             DiagGate(null);
-            this.DrawFactionPanel();
             this.DrawCastleMinimap();
             PerfMark("frame: g windows", tStage);
         }
@@ -1760,6 +1797,7 @@ namespace Atlas
                 perfNodesTotal = nodeCache.Count;
                 perfNodesReread = nodeCache.Count;
                 nodeEntries.Clear();
+                nodeByAddr.Clear();
             }
             else
                 this.RefreshNodeCacheSelf(atlasUi, atlasCount);
@@ -1768,8 +1806,50 @@ namespace Atlas
             if (!shipsScanned)
                 this.RefreshShipCache(atlasUi, atlasCount);
             PerfMark("refresh: ships", t0);
+            t0 = Stopwatch.GetTimestamp();
             this.MemoryAfterRefresh();
-            nodeCacheStamp++;
+            PerfMark("refresh: memory", t0);
+            t0 = Stopwatch.GetTimestamp();
+            // The stamp drives every derived view (counts, content list, routes' BFS, hideouts,
+            // castles...): bump it only when what was read actually differs, not on every refresh.
+            ulong h = NodeCacheHash();
+            if (h != nodeCacheHash)
+            {
+                nodeCacheHash = h;
+                nodeCacheStamp++;
+            }
+
+            PerfMark("refresh: hash", t0);
+            // Remember the live links (graph cached per stamp): the whole-atlas routes use them.
+            this.MemoryLearnEdges(diagAtlasPanelAddr != IntPtr.Zero ? GetConnectionGraph(diagAtlasPanelAddr) : null);
+        }
+
+        private ulong nodeCacheHash;
+
+        // Order-independent (sum of per-node hashes): the panel's child order may shift without the
+        // atlas changing.
+        private ulong NodeCacheHash()
+        {
+            ulong h = (ulong)nodeCache.Count;
+            foreach (var nd in nodeCache)
+            {
+                ulong x = (ulong)nd.Address.ToInt64();
+                x = (x * 31) ^ (uint)nd.GridPosition.X;
+                x = (x * 31) ^ (uint)nd.GridPosition.Y;
+                x = (x * 31) ^ (uint)nd.State;
+                x = (x * 31) ^ nd.BiomeId;
+                x = (x * 31) ^ (nd.RouteNoTransit ? 1UL : 0UL) ^ (nd.ContentRemembered ? 2UL : 0UL);
+                if (nd.ContentNames != null)
+                    foreach (var c in nd.ContentNames)
+                        x = (x * 31) ^ (uint)c.GetHashCode();
+                x = (x * 31) ^ (uint)(nd.ModStats?.Length ?? 0);
+                x ^= x >> 29;
+                x *= 0xBF58476D1CE4E5B9UL;
+                x ^= x >> 32;
+                h += x;
+            }
+
+            return h;
         }
 
         // Merge in the mist-shrouded map nodes (fp 0x442EF3) that upstream core's fp filter drops
@@ -1892,6 +1972,7 @@ namespace Atlas
             perfNodesTotal = nodeCache.Count;
             perfNodesReread = nodeCache.Count;
             nodeEntries.Clear();   // the incremental cache is stale once the full path ran
+            nodeByAddr.Clear();
         }
 
         // Full read of one atlas node (every pointer chase): map id/info, state, biome, grid, the
@@ -1956,11 +2037,43 @@ namespace Atlas
         private const int PassFullScanFrames = 15;
         private int graphScanFrame;
         private const int GraphFullScanFrames = 15;
+        private int routeScanFrame;
+        private int routeNearStamp = -1;
+        private const int RouteFullScanFrames = 15;
+        private int routeBfsStamp = -1;
+        private Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> routeBfsGraph;
+        private HashSet<StdTuple2D<int>> routeBfsBlocked = new(GridEq);
+        private HashSet<StdTuple2D<int>> routeBfsAccessible = new(GridEq);
+        private Dictionary<StdTuple2D<int>, StdTuple2D<int>> routeBfsCameFrom = new(GridEq);
         private readonly List<(IntPtr, long)> nodeEntriesStale = new();
         private IntPtr[] childPtrBuf = System.Array.Empty<IntPtr>();
         private readonly byte[] nodeBlock = new byte[NodeBlockEnd - NodeBlockStart];
         private int nodeCycle;
         private int roundRobinCursor;
+        private int farCursor;
+        private long lastNodeRefreshTick;
+        private readonly Dictionary<IntPtr, NodeCacheEntry> nodeByAddr = new();
+        private readonly HashSet<IntPtr> routeNearNodes = new();
+        private const int UiChildrenOffset = 0x10;     // UiElementBase.ChildrensPtr.First
+
+        // Child vector (begin ^ end) of node[0][0], the badge container, from the node's own child
+        // vector begin: node -> [0] -> [0] -> children. 0 when any link is missing.
+        private static ulong BadgeContainerSig(ulong nodeChildrenFirst)
+        {
+            if (nodeChildrenFirst == 0)
+                return 0;
+            var child0 = Read<IntPtr>((IntPtr)(long)nodeChildrenFirst);
+            if (child0 == IntPtr.Zero)
+                return 0;
+            var c0First = Read<IntPtr>(IntPtr.Add(child0, UiChildrenOffset));
+            if (c0First == IntPtr.Zero)
+                return 0;
+            var container = Read<IntPtr>(c0First);
+            if (container == IntPtr.Zero)
+                return 0;
+            var vec = Read<StdVector>(IntPtr.Add(container, UiChildrenOffset));
+            return ((ulong)vec.First.ToInt64() * 31) ^ (ulong)vec.Last.ToInt64();
+        }
 
         private const int NodeBlockStart = 0x10;
         private const int NodeBlockEnd = 0x3B8;          // covers up to the raw badge vector end (+0x3B0; 1.0.1)
@@ -1994,10 +2107,24 @@ namespace Atlas
                 return false;
             }
 
-            int slice = Math.Max(32, atlasCount / 64);
+            // Full heal slice (every field re-read whatever the signature says).
+            int slice = Math.Max(32, atlasCount / 256);
             int rrStart = roundRobinCursor;
             int rrEnd = rrStart + slice;
             roundRobinCursor = rrEnd >= atlasCount ? 0 : rrEnd;
+
+            // Far nodes (more than a screen away from the view) are not even block-read on every
+            // refresh: their known entry is reused and they are re-checked in slices of 1/8, so the
+            // whole atlas is still covered every ~8 refreshes. A big atlas has 15k nodes and one read
+            // each was most of the refresh time. After the atlas was closed (or on the first pass)
+            // every node is read.
+            long nowTick = Environment.TickCount64;
+            bool fullPass = nowTick - lastNodeRefreshTick > 5000 || nodeByAddr.Count == 0;
+            lastNodeRefreshTick = nowTick;
+            int farSlice = Math.Max(64, atlasCount / 8);
+            int farStart = farCursor;
+            int farEnd = farStart + farSlice;
+            farCursor = farEnd >= atlasCount ? 0 : farEnd;
 
             int reread = 0;
             for (int i = 0; i < atlasCount; i++)
@@ -2005,6 +2132,16 @@ namespace Atlas
                 var addr = childPtrBuf[i];
                 if (addr == IntPtr.Zero)
                     continue;
+                if (!fullPass && (i < farStart || i >= farEnd)
+                    && !nodesOnScreen.Contains(addr) && !passNearNodes.Contains(addr) && !routeNearNodes.Contains(addr)
+                    && nodeByAddr.TryGetValue(addr, out var far) && far.Seen == nodeCycle - 1)
+                {
+                    far.Data.ChildIndex = i;
+                    far.Seen = nodeCycle;
+                    nodeCache.Add(far.Data);
+                    continue;
+                }
+
                 if (!ProcessMemoryUtilities.Managed.NativeWrapper.ReadProcessMemoryArray(
                         Handle, IntPtr.Add(addr, NodeBlockStart), nodeBlock))
                     continue;
@@ -2045,12 +2182,18 @@ namespace Atlas
                 sig = sig * 31 + BlockU64(ContentVecEndOffset);
                 sig = sig * 31 + BlockU64(BadgeVecBeginOffset);
                 sig = sig * 31 + BlockU64(BadgeVecEndOffset);
+                // On-screen nodes: the UI badge widgets (node[0][0]) are built/culled with rendering,
+                // which the block can't see; their container's child vector joins the signature
+                // (4 small reads instead of a ~30-read full re-read every refresh).
+                if (inline && nodesOnScreen.Contains(addr))
+                    sig = sig * 31 + BadgeContainerSig(BlockU64(UiChildrenOffset));
 
-                bool force = !inline || (i >= rrStart && i < rrEnd) || nodesOnScreen.Contains(addr);
+                bool force = !inline || (i >= rrStart && i < rrEnd);
                 if (!force && nodeEntries.TryGetValue(key, out var hit) && hit.Sig == sig)
                 {
                     hit.Data.ChildIndex = i;
                     hit.Seen = nodeCycle;
+                    nodeByAddr[addr] = hit;
                     nodeCache.Add(hit.Data);
                     continue;
                 }
@@ -2062,6 +2205,7 @@ namespace Atlas
                 entry.Data = nd;
                 entry.Sig = sig;
                 entry.Seen = nodeCycle;
+                nodeByAddr[addr] = entry;
                 nodeCache.Add(nd);
             }
 
@@ -2071,7 +2215,11 @@ namespace Atlas
                 if (kv.Value.Seen != nodeCycle)
                     nodeEntriesStale.Add(kv.Key);
             foreach (var k in nodeEntriesStale)
+            {
+                if (nodeByAddr.TryGetValue(k.Item1, out var e) && e == nodeEntries[k])
+                    nodeByAddr.Remove(k.Item1);
                 nodeEntries.Remove(k);
+            }
 
             cachedAtlasCount = atlasCount;
             perfNodesTotal = nodeCache.Count;
@@ -2084,6 +2232,8 @@ namespace Atlas
         {
             nodeCache.Clear();
             nodeEntries.Clear();
+            nodeByAddr.Clear();
+            nodeCacheHash = 0;   // derived views rebuild after the next read even if the data matches
         }
 
         // ── Perf counters (shown in Settings → Advanced) ──────────────────────────────────────
@@ -5927,7 +6077,6 @@ namespace Atlas
             return addr;
         }
 
-        private bool diagAtlasWasVisible;
         private bool fgOurs = true;            // the game or GameHelper is in front (last known)
         private IntPtr atlasLastVisibleAddr;   // node list seen visible last (grace for the game's brief hides)
         private long atlasLastVisibleTicks;

@@ -82,13 +82,9 @@ namespace Atlas
         public bool ZoneSummary = true;
         public int ZoneSummaryZoomSteps = 0;   // also this many wheel notches closer than the farthest zoom
         public int ZoneSummaryMinMaps = 3;     // smaller patches keep their per-map labels
-        // Castle-league faction standings window on the atlas (web.poecdn.com/api/endgame-castles/<league>).
-        public bool ShowFactionPanel = true;
+        // Castle league API (web.poecdn.com/api/endgame-castles/<league>) feeding the castle minimap.
         public string FactionLeague = "Conquerors of Wraeclast";
-        public bool FactionPanelCompact = true;   // narrow layout that fits beside the game's army window
         public int FactionRefreshMinutes = 30;    // API poll period, 5..60 in steps of 5
-        // Window position once the user drags it; null = auto (pinned beside the XP bar like LootTracker).
-        public Vector2? FactionPanelPos = null;
         // Castle minimap (all castles of the league from the same API, beside the atlas close button).
         public bool ShowCastleMinimap = true;
         public bool CastleMinimapCollapsed = false;

@@ -143,8 +143,9 @@
 
         private void RefreshFindCounts()
         {
-            var searchKey = $"{nodeCacheStamp}|{Settings.SearchQuery}|{string.Join('|', Settings.FindContents)}|{string.Join(',', Settings.FindBiomes)}";
-            if (findCountsStamp != nodeCacheStamp)
+            int vs = this.ViewStamp;
+            var searchKey = $"{vs}|{Settings.SearchQuery}|{string.Join('|', Settings.FindContents)}|{string.Join(',', Settings.FindBiomes)}";
+            if (findCountsStamp != vs)
             {
                 findCounts.Clear();
                 findBiomeCounts.Clear();
@@ -161,7 +162,7 @@
                         if (IsPickableContent(n))
                             findCounts[n] = findCounts.TryGetValue(n, out var c) ? c + 1 : 1;
                 }
-                findCountsStamp = nodeCacheStamp;
+                findCountsStamp = vs;
             }
 
             if (findFoundKey == searchKey)

@@ -184,7 +184,7 @@ namespace Atlas
             bool visible = ImGui.Begin("###atlas_conq", flags);
             ImGui.PopStyleColor(2);
             ImGui.PopStyleVar(2);
-            // A drag pins the window where it was dropped (same pattern as the faction window).
+            // A drag pins the window where it was dropped (same pattern as the castle minimap).
             if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                 conqDragging = true;
             if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))

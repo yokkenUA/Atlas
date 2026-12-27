@@ -57,65 +57,68 @@ namespace Atlas
                 return (this.L("atlas.content_why_lineage", "Lineage"), ColorFromU32(LineageLineColor));
             if (Settings.PathToArbiterMaps && (nd.MapInfo?.HasTag("arbiter") ?? false))
                 return (this.L("atlas.content_why_arbiter", "Arbiter"), ColorFromU32(ArbiterLineColor));
-            if (nd.Address != IntPtr.Zero ? recruitWantedNodes.Contains(nd.Address)
-                    : recruitWantedRemembered.Contains((nd.GridPosition.X, nd.GridPosition.Y)))
+            if (recruitWantedGrids.Contains((nd.GridPosition.X, nd.GridPosition.Y)))
                 return (this.L("atlas.content_why_recruit", "Recruit"), RecruitWantedColor);
             return null;
         }
 
-        // Remember the live links of every loaded node (for distances to unloaded maps).
+        // Remember the live links of every loaded node (for distances to unloaded maps). MERGED into the
+        // remembered ones, never written over them: a node at the edge of the loaded area gets only
+        // its edges to other loaded nodes from the game. Runs once per new live graph (cache stamp).
+        private Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> learnedGraph;
+
         private void MemoryLearnEdges(Dictionary<StdTuple2D<int>, List<StdTuple2D<int>>> graph)
         {
-            if (graph == null || !Settings.RememberAtlas)
+            if (graph == null || !Settings.RememberAtlas || ReferenceEquals(graph, learnedGraph))
                 return;
+            learnedGraph = graph;
             foreach (var kv in graph)
             {
                 if (!memNodes.TryGetValue((kv.Key.X, kv.Key.Y), out var m))
                     continue;
-                var links = new int[kv.Value.Count * 2];
-                for (int i = 0; i < kv.Value.Count; i++)
-                {
-                    links[i * 2] = kv.Value[i].X;
-                    links[(i * 2) + 1] = kv.Value[i].Y;
-                }
+                var old = m.Links ?? Array.Empty<int>();
+                int extra = 0;
+                foreach (var n in kv.Value)
+                    if (!HasLink(old, n.X, n.Y))
+                        extra++;
+                if (extra == 0)
+                    continue;
+                var links = new int[old.Length + (extra * 2)];
+                old.CopyTo(links, 0);
+                int k = old.Length;
+                foreach (var n in kv.Value)
+                    if (!HasLink(old, n.X, n.Y))
+                    {
+                        links[k++] = n.X;
+                        links[k++] = n.Y;
+                    }
 
-                if (m.Links == null || !m.Links.AsSpan().SequenceEqual(links))
-                {
-                    m.Links = links;
-                    memDirty = true;
-                }
+                m.Links = links;
+                this.MemChanged();
             }
+        }
+
+        private static bool HasLink(int[] links, int x, int y)
+        {
+            for (int i = 0; i + 1 < links.Length; i += 2)
+                if (links[i] == x && links[i + 1] == y)
+                    return true;
+            return false;
         }
 
         private void RefreshContentRows()
         {
             this.RefreshFindCounts();
-            string key = findFoundKey + "|" + nodeCacheStamp.ToString(CultureInfo.InvariantCulture) + "|"
-                + Settings.DrawLinesToUniqueMaps + Settings.PathToLineageMaps + Settings.PathToArbiterMaps + recruitWantedNodes.Count
-                + "|" + recruitWantedRemembered.Count;
+            // Rebuilt when the remembered facts change (ViewStamp), not when panning loads nodes.
+            string key = findFoundKey + "|" + this.ViewStamp.ToString(CultureInfo.InvariantCulture) + "|"
+                + Settings.DrawLinesToUniqueMaps + Settings.PathToLineageMaps + Settings.PathToArbiterMaps
+                + "|" + string.Join(",", Settings.RecruitWanted ?? new List<string>())
+                + "|" + string.Join(",", Settings.RecruitWantedAbilities ?? new List<string>());
             if (key == ctHopsKey)
                 return;
             ctHopsKey = key;
 
-            var live = diagAtlasPanelAddr != IntPtr.Zero ? GetConnectionGraph(diagAtlasPanelAddr) : null;
-            this.MemoryLearnEdges(live);
-            var graph = this.MergedGraph(live);
-
-            var sources = new HashSet<StdTuple2D<int>>(GridEq);
-            var blocked = new HashSet<StdTuple2D<int>>(GridEq);
-            var noTransit = new HashSet<StdTuple2D<int>>(GridEq);
-            foreach (var nd in nodeCache)
-                if (nd.RouteNoTransit)
-                    noTransit.Add(nd.GridPosition);
-            foreach (var nd in FindPool())
-            {
-                if (nd.State == AtlasNodeState.AccessibleNow)
-                    sources.Add(nd.Grid);
-                else if (nd.State == AtlasNodeState.Failed)
-                    blocked.Add(nd.Grid);
-            }
-
-            var cameFrom = MultiSourceBfs(graph, sources, blocked, noTransit);
+            var (cameFrom, sources) = this.PoolRouteTree();
             var vc = this.ScreenToGrid(ImGui.GetIO().DisplaySize * 0.5f) ?? Vector2.Zero;
             ctRows.Clear();
             bool filtering = FindActive || !string.IsNullOrWhiteSpace(Settings.SearchQuery);
@@ -170,7 +173,7 @@ namespace Atlas
             var btnPos = new Vector2(tabs.X, tabs.Bottom + gap);
             if (Settings.ShowHideoutRewardsWindow)
                 btnPos.Y += btnSize.Y + gap;
-            int loaded = ctRows.Count(t => t.Loaded);
+            int loaded = ctRows.Count(t => this.GridLoaded(t.Grid));
             if (this.DrawSideTab("##AtlasContentTab", btnPos, btnSize, tabW, this.L("atlas.content_tab", "Content"),
                     ctRows.Count.ToString(CultureInfo.InvariantCulture),
                     ctRows.Count > 0 ? new Vector4(0.45f, 0.85f, 1f, 1f) : new Vector4(0.6f, 0.6f, 0.6f, 1f), null, ctPanelOpen,
@@ -354,7 +357,7 @@ namespace Atlas
             if (ImGui.Selectable(name + "##ct" + r.Grid.X.ToString(CultureInfo.InvariantCulture) + "_" + r.Grid.Y.ToString(CultureInfo.InvariantCulture),
                     sel, ImGuiSelectableFlags.SpanAllColumns))
                 this.PanTo(r.Grid, name);
-            if (!r.Loaded && ImGui.IsItemHovered())
+            if (!this.GridLoaded(r.Grid) && ImGui.IsItemHovered())
                 ImGui.SetTooltip(this.L("atlas.content_remembered_hint", "Remembered: the game has unloaded this part of the atlas; the plugin finds the way from memory."));
 
             ImGui.TableNextColumn();

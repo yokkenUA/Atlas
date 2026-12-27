@@ -119,6 +119,9 @@ namespace Atlas
         private readonly HashSet<IntPtr> recruitWantedNodes = new();
         // Wanted outposts the game has unloaded (remembered row byte; per league memory).
         private readonly HashSet<(int X, int Y)> recruitWantedRemembered = new();
+        // Every wanted, not-done outpost by grid, loaded or remembered (the Content tab's target test,
+        // which must not depend on what the game has loaded right now).
+        private readonly HashSet<(int X, int Y)> recruitWantedGrids = new();
         // Every tier ConquerorsAtlasRecruits can offer, by troop name / by Id (built once).
         private Dictionary<string, List<ConqTroop>> recruitTiersByName;
         private Dictionary<string, ConqTroop> recruitTroopById;
@@ -213,6 +216,7 @@ namespace Atlas
             recruitTiers.Clear();
             recruitWantedNodes.Clear();
             recruitWantedRemembered.Clear();
+            recruitWantedGrids.Clear();
             recruitDiagTicks = now;
             recruitDiagNodes = nodeCache.Count;
             recruitDiagConqNodes = recruitDiagUnitsKnown = recruitDiagTroopOk = 0;
@@ -274,29 +278,47 @@ namespace Atlas
                     recruitTiers[nd.Address] = troop.Veterancy;
                 }
                 if (o.State != AtlasNodeState.CompletedBase && (IsRecruitWanted(troop) || HasWantedAbility(troop)))
+                {
                     recruitWantedNodes.Add(nd.Address);
+                    recruitWantedGrids.Add((nd.GridPosition.X, nd.GridPosition.Y));
+                }
                 if (memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem)
                     && (mem.RecruitRow != row || (units > 0 && mem.RecruitUnits != units)))
                 {
                     mem.RecruitRow = row;
                     if (units > 0)
                         mem.RecruitUnits = units;
-                    memDirty = true;
+                    this.MemChanged();
                 }
             }
 
-            // Outposts out of the loaded area: their remembered recruit row.
+            // Outposts out of the loaded area: their remembered recruit row. They join the list (no
+            // address: counted, listed and navigable, never drawn), so the Factions tables count the
+            // same outposts the Content tab routes to.
             if (!Settings.RememberAtlas)
                 return;
             foreach (var kv in memNodes)
             {
                 var m = kv.Value;
-                if (m.RecruitRow is not { } r || memLoaded.Contains(kv.Key) || m.State == (int)AtlasNodeState.CompletedBase)
+                if (m.RecruitRow is not { } r || memLoaded.Contains(kv.Key))
                     continue;
                 if (!conqRecruitByRow.TryGetValue(r, out var rec) || !conqByRow.TryGetValue(rec.Troop, out var troop))
                     continue;
+                recruitOutposts.Add(new RecruitOutpost
+                {
+                    Grid = new StdTuple2D<int>(kv.Key.X, kv.Key.Y),
+                    State = (AtlasNodeState)m.State,
+                    Troop = troop,
+                    Cost = rec.Cost,
+                    Units = m.RecruitUnits ?? -1,
+                });
+                if (m.State == (int)AtlasNodeState.CompletedBase)
+                    continue;
                 if (IsRecruitWanted(troop) || HasWantedAbility(troop))
+                {
                     recruitWantedRemembered.Add(kv.Key);
+                    recruitWantedGrids.Add(kv.Key);
+                }
             }
         }
 
@@ -701,8 +723,14 @@ namespace Atlas
                 ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.80f, 1f, 1f));
             }
             ImGui.Indent(ImGui.GetFrameHeight());
+            if (o.Address == IntPtr.Zero)
+                label += "  (" + this.L("atlas.nav_remembered", "remembered") + ")";
             if (ImGui.Selectable(label, sel, ImGuiSelectableFlags.SpanAllColumns))
+            {
                 recruitSelected = sel ? null : o.Grid;
+                if (!sel && o.Address == IntPtr.Zero)
+                    this.PanTo(o.Grid, RecruitTroopName(o.Troop));   // unloaded: bring it on screen first
+            }
             ImGui.Unindent(ImGui.GetFrameHeight());
             if (fits)
                 ImGui.PopStyleColor();
@@ -764,7 +792,8 @@ namespace Atlas
                 return;
             if (!TryGetNodeCenter(target, out var targetC))
             {
-                recruitSelected = null;   // outpost no longer on the atlas
+                if (!memNodes.ContainsKey((target.X, target.Y)))
+                    recruitSelected = null;   // outpost no longer on the atlas (a remembered one stays picked)
                 return;
             }
             var pcol = ImGuiHelper.Color(RecruitPickedColor);
