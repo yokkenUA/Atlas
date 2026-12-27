@@ -393,9 +393,13 @@ namespace Atlas
                 return n;
             }
 
+            // Tier filter (Regular / Veteran / Elite); a troop row unknown to conquerors.json always shows.
+            bool TierOk(ConqTroop t) => t == null || (Settings.RecruitTierMask & (1 << Math.Clamp(t.Veterancy, 0, 2))) != 0;
             foreach (var o in recruitOutposts)
             {
                 if (Settings.RecruitOpenOnly && o.State != AtlasNodeState.AccessibleNow)
+                    continue;
+                if (!TierOk(o.Troop))
                     continue;
                 var g = GroupFor(o.Troop);
                 TierFor(g, o.Troop).Outposts.Add(o);
@@ -403,14 +407,15 @@ namespace Atlas
             }
             if (recruitTroopById != null && Settings.RecruitWanted != null)
                 foreach (var id in Settings.RecruitWanted)
-                    if (recruitTroopById.TryGetValue(id, out var t))
+                    if (recruitTroopById.TryGetValue(id, out var t) && TierOk(t))
                         TierFor(GroupFor(t), t);
             var groups = new List<RecruitGroup>(byName.Values);
             foreach (var g in groups)
             {
                 if (recruitTiersByName != null && recruitTiersByName.TryGetValue(g.Name, out var all))
                     foreach (var t in all)
-                        TierFor(g, t);
+                        if (TierOk(t))
+                            TierFor(g, t);
                 g.Tiers.Sort((x, y) => (x.Troop?.Veterancy ?? 99).CompareTo(y.Troop?.Veterancy ?? 99));
                 foreach (var tr in g.Tiers)
                 {
@@ -433,6 +438,23 @@ namespace Atlas
             ImGui.Checkbox(this.L("atlas.recruit_labels", "Label recruitment outposts with their troop"), ref Settings.RecruitMapLabels);
             ImGui.SameLine();
             ImGui.Checkbox(this.L("atlas.recruit_open_only", "Open for hire only"), ref Settings.RecruitOpenOnly);
+            ImGui.TextUnformatted(this.L("atlas.recruit_tiers", "Tiers:"));
+            for (int b = 0; b < 3; b++)
+            {
+                ImGui.SameLine();
+                bool on = (Settings.RecruitTierMask & (1 << b)) != 0;
+                var tc = RecruitTierColor(b);
+                ImGui.PushStyleColor(ImGuiCol.Text, tc);
+                string name = b switch
+                {
+                    0 => this.L("atlas.recruit_regular", "Regular"),
+                    1 => this.L("atlas.recruit_veteran", "Veteran"),
+                    _ => this.L("atlas.recruit_elite", "Elite"),
+                };
+                if (ImGui.Checkbox(name + "##tier" + b.ToString(CultureInfo.InvariantCulture), ref on))
+                    Settings.RecruitTierMask = on ? Settings.RecruitTierMask | (1 << b) : Settings.RecruitTierMask & ~(1 << b);
+                ImGui.PopStyleColor();
+            }
             Hint("atlas.recruit_hint", "Tick a troop (or expand it and tick one tier) to mark its outposts on the atlas: a ring and a route to each, with the hop count and a pointer when off-screen. Expand a tier to see its outposts; click one to route to it. Units and total power are known once an outpost is open for hire.");
 
             int openCount = 0;

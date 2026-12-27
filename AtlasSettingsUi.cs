@@ -1101,7 +1101,34 @@
             ImGuiHelper.ToolTip(this.L("atlas.show_hideout_window_hint", "Lists other players' hideouts on the loaded atlas area grouped by reward, with distance in maps. Click a hideout to draw a route to it. Only hideouts the client has streamed in are known."));
             Hint("atlas.show_hideout_window_short", "Other players' hideouts grouped by reward; click one to route to it.");
             ImGui.Checkbox(this.L("atlas.show_hideout_labels", "Show reward labels on hideouts"), ref Settings.ShowHideoutRewardLabels);
+
+            ImGui.Separator();
+            ImGui.Checkbox(this.L("atlas.hideout_alerts", "Alert on valuable hideout rewards"), ref Settings.HideoutAlertsEnabled);
+            Hint("atlas.hideout_alerts_hint", "A banner at the top of the atlas when a hideout you have not seen yet offers one of these rewards. An entry matches every reward whose name contains it (\"Divine\" matches all Divine Orb rewards).");
+            Settings.HideoutAlerts ??= new List<string>();
+            int remove = -1;
+            for (int i = 0; i < Settings.HideoutAlerts.Count; i++)
+            {
+                ImGui.PushID(i);
+                if (ImGui.SmallButton("×"))
+                    remove = i;
+                ImGui.SameLine();
+                ImGui.TextUnformatted(Settings.HideoutAlerts[i]);
+                ImGui.PopID();
+            }
+            if (remove >= 0)
+                Settings.HideoutAlerts.RemoveAt(remove);
+            ImGui.SetNextItemWidth(220);
+            bool enter = ImGui.InputTextWithHint("##hoAlertInput", this.L("atlas.hideout_alert_add_hint", "reward name or part of it"), ref hoAlertInput, 96, ImGuiInputTextFlags.EnterReturnsTrue);
+            ImGui.SameLine();
+            if ((ImGui.Button(this.L("atlas.hideout_alert_add", "Add")) || enter) && !string.IsNullOrWhiteSpace(hoAlertInput))
+            {
+                Settings.HideoutAlerts.Add(hoAlertInput.Trim());
+                hoAlertInput = string.Empty;
+            }
         }
+
+        private string hoAlertInput = string.Empty;
 
         private void DrawMapStylesSettings()
         {

@@ -51,8 +51,17 @@ namespace Atlas
         [DllImport("user32.dll")]
         private static extern bool GetCursorPos(out PanPoint p);
 
-        private bool CursorMovedSincePanStart() =>
-            GetCursorPos(out var p) && (Math.Abs(p.X - panCursor.X) > 8 || Math.Abs(p.Y - panCursor.Y) > 8);
+        // The user takes over once the real cursor is more than PanCancelPx away from where it was at
+        // the start (straight-line distance): a nudge of the hand does not stop the navigation.
+        private const int PanCancelPx = 15;
+
+        private bool CursorMovedSincePanStart()
+        {
+            if (!GetCursorPos(out var p))
+                return false;
+            long dx = p.X - panCursor.X, dy = p.Y - panCursor.Y;
+            return (dx * dx) + (dy * dy) > PanCancelPx * PanCancelPx;
+        }
 
         [DllImport("user32.dll")]
         private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);

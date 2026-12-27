@@ -394,5 +394,19 @@
   "atlas.content_why_arbiter": "Arbiter",
   "atlas.content_why_recruit": "Recruit",
   "atlas.content_col_why": "Target",
-  "atlas.content_tab_hint2": "Maps the overlay routes to (Maps content and the other tabs): {0} ({1} loaded by the game now). Click to open the list."
+  "atlas.content_tab_hint2": "Maps the overlay routes to (Maps content and the other tabs): {0} ({1} loaded by the game now). Click to open the list.",
+  "atlas.hideout_new": "NEW",
+  "atlas.hideout_new_count": "{0} new",
+  "atlas.hideout_alert_title": "★ Valuable hideout reward found",
+  "atlas.hideout_alert_more": "... and {0} more",
+  "atlas.hideout_alert_away": "{0} maps away",
+  "atlas.hideout_alert_show": "Show",
+  "atlas.hideout_alerts": "Alert on valuable hideout rewards",
+  "atlas.hideout_alerts_hint": "A banner at the top of the atlas when a hideout you have not seen yet offers one of these rewards. An entry matches every reward whose name contains it (\"Divine\" matches all Divine Orb rewards).",
+  "atlas.hideout_alert_add_hint": "reward name or part of it",
+  "atlas.hideout_alert_add": "Add",
+  "atlas.content_filter_hint": "Show only maps with one content",
+  "atlas.content_filter_all": "All ({0})",
+  "atlas.recruit_tiers": "Tiers:",
+  "atlas.content_target_filter_hint": "Show only maps of one target"
 }

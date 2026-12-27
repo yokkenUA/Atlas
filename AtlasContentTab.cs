@@ -20,6 +20,12 @@ namespace Atlas
         private string ctHopsKey;
         private readonly Dictionary<(int X, int Y), int> ctHops = new();
         private readonly List<(StdTuple2D<int> Grid, string Name, bool Loaded, string[] Contents, byte Biome, int Hops, string Why, Vector4 WhyColor)> ctRows = new();
+        // Content column filter (dropdown in its header): only rows holding this content; null = all.
+        private string ctContentFilter;
+        private string ctTargetFilter;   // Target column filter (its dropdown header), by the shown label
+        private readonly SortedDictionary<string, (int Count, Vector4 Color)> ctTargetCounts = new(StringComparer.Ordinal);
+        private readonly List<int> ctView = new();
+        private readonly SortedDictionary<string, int> ctContentCounts = new(StringComparer.Ordinal);
 
         // The tab lists every map the overlay routes to: Maps content / search hits plus the targets
         // of the other tabs (content groups, unique / lineage / arbiter maps, ticked recruits).
@@ -40,7 +46,11 @@ namespace Atlas
             if (filtering && (terms.Count == 0 || NodeMatchesTerms(nd.MapName, nd.ContentNames, terms)) && MatchesFind(nd.ContentNames, nd.BiomeId))
                 return (this.L("atlas.content_why_search", "Maps content"), content ? entry.LineColor : ColorFromU32(SearchLineColor));
             if (content)
-                return (!string.IsNullOrEmpty(entry.ContentName) ? LocalizedName(entry.ContentName) : grp?.Name ?? "?", entry.LineColor);
+            {
+                // Same label as the settings list: localized map name / map-mod text / content name.
+                string label = entry != null ? this.ContentEntryDisplayName(entry) : null;
+                return (!string.IsNullOrEmpty(label) ? label : grp?.Name ?? "?", entry?.LineColor ?? ColorFromU32(SearchLineColor));
+            }
             if (Settings.DrawLinesToUniqueMaps && string.Equals(nd.MapInfo?.Type, "unique", StringComparison.OrdinalIgnoreCase))
                 return (this.L("atlas.content_why_unique", "Unique map"), ColorFromU32(UniqueLineColor));
             if (Settings.PathToLineageMaps && (nd.MapInfo?.HasTag("lineage") ?? false))
@@ -198,6 +208,34 @@ namespace Atlas
                 ImGui.TextDisabled(this.L("atlas.content_hint", "Click a map to move the atlas to it."));
 
             float iconH = ImGui.GetTextLineHeight();
+
+            // Contents present in the table (pickable ones, as the column shows them) + the filtered view.
+            // Each dropdown lists what the table holds; a filter whose value left the table resets.
+            ctContentCounts.Clear();
+            ctTargetCounts.Clear();
+            foreach (var r in ctRows)
+            {
+                if (r.Contents != null)
+                    foreach (var c in r.Contents.Distinct())
+                        if (IsPickableContent(c))
+                            ctContentCounts[c] = ctContentCounts.TryGetValue(c, out int n) ? n + 1 : 1;
+                ctTargetCounts[r.Why ?? "?"] = ctTargetCounts.TryGetValue(r.Why ?? "?", out var t) ? (t.Count + 1, t.Color) : (1, r.WhyColor);
+            }
+            if (ctContentFilter != null && !ctContentCounts.ContainsKey(ctContentFilter))
+                ctContentFilter = null;
+            if (ctTargetFilter != null && !ctTargetCounts.ContainsKey(ctTargetFilter))
+                ctTargetFilter = null;
+            ctView.Clear();
+            for (int i = 0; i < ctRows.Count; i++)
+            {
+                var r = ctRows[i];
+                if (ctContentFilter != null && (r.Contents == null || Array.IndexOf(r.Contents, ctContentFilter) < 0))
+                    continue;
+                if (ctTargetFilter != null && (r.Why ?? "?") != ctTargetFilter)
+                    continue;
+                ctView.Add(i);
+            }
+
             if (!ImGui.BeginTable("##ctmaps", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.ScrollY))
                 return;
             ImGui.TableSetupScrollFreeze(0, 1);
@@ -206,20 +244,104 @@ namespace Atlas
             ImGui.TableSetupColumn(this.L("atlas.content_col_content", "Content"), ImGuiTableColumnFlags.WidthStretch, 1f);
             ImGui.TableSetupColumn(this.L("atlas.content_col_why", "Target"), ImGuiTableColumnFlags.WidthStretch, 0.8f);
             ImGui.TableSetupColumn(this.L("atlas.content_col_away", "Maps away"), ImGuiTableColumnFlags.WidthFixed, ImGui.CalcTextSize("Maps away").X + 8f);
-            ImGui.TableHeadersRow();
+
+            // Header row by hand: the Content header is a dropdown filter.
+            ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+            for (int col = 0; col < 5; col++)
+            {
+                if (!ImGui.TableSetColumnIndex(col))
+                    continue;
+                if (col == 2)
+                    this.DrawContentFilterHeader(iconH);
+                else if (col == 3)
+                    this.DrawTargetFilterHeader();
+                else
+                    ImGui.TableHeader(ImGui.TableGetColumnName(col));
+            }
 
             var clipper = new ImGuiListClipper();
             unsafe
             {
                 var cp = new ImGuiListClipperPtr(&clipper);
-                cp.Begin(ctRows.Count);
+                cp.Begin(ctView.Count);
                 while (cp.Step())
                     for (int i = cp.DisplayStart; i < cp.DisplayEnd; i++)
-                        this.DrawContentRow(i, iconH);
+                        this.DrawContentRow(ctView[i], iconH);
                 cp.End();
             }
 
             ImGui.EndTable();
+        }
+
+        // Content column header: a combo listing the contents in the table (icon, name, maps).
+        private void DrawContentFilterHeader(float iconH)
+        {
+            string all = this.L("atlas.content_col_content", "Content");
+            string preview = ctContentFilter == null ? all : LocalizedName(ctContentFilter);
+            if (!BeginFilterCombo("##ctfilter", preview, ctContentFilter != null))
+            {
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(this.L("atlas.content_filter_hint", "Show only maps with one content"));
+                return;
+            }
+
+            if (ImGui.Selectable(this.LF("atlas.content_filter_all", "All ({0})", ctRows.Count), ctContentFilter == null))
+                ctContentFilter = null;
+            foreach (var kv in ctContentCounts.OrderBy(k => LocalizedName(k.Key), StringComparer.CurrentCultureIgnoreCase))
+            {
+                ImGui.PushID(kv.Key);
+                if (!this.DrawContentIconInline(kv.Key, iconH))
+                    ImGui.Dummy(new Vector2(iconH, iconH));
+                ImGui.SameLine(0f, 4f);
+                if (ImGui.Selectable(LocalizedName(kv.Key) + "  (" + kv.Value.ToString(CultureInfo.InvariantCulture) + ")", ctContentFilter == kv.Key))
+                    ctContentFilter = kv.Key;
+                ImGui.PopID();
+            }
+            ImGui.EndCombo();
+        }
+
+        // Target column header: a combo listing the targets in the table (in their route colour).
+        private void DrawTargetFilterHeader()
+        {
+            string all = this.L("atlas.content_col_why", "Target");
+            if (!BeginFilterCombo("##cttarget", ctTargetFilter ?? all, ctTargetFilter != null))
+            {
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(this.L("atlas.content_target_filter_hint", "Show only maps of one target"));
+                return;
+            }
+
+            if (ImGui.Selectable(this.LF("atlas.content_filter_all", "All ({0})", ctRows.Count) + "##tall", ctTargetFilter == null))
+                ctTargetFilter = null;
+            foreach (var kv in ctTargetCounts.OrderBy(k => k.Key, StringComparer.CurrentCultureIgnoreCase))
+            {
+                ImGui.PushID("t" + kv.Key);
+                ImGui.PushStyleColor(ImGuiCol.Text, kv.Value.Color);
+                if (ImGui.Selectable(kv.Key + "  (" + kv.Value.Count.ToString(CultureInfo.InvariantCulture) + ")", ctTargetFilter == kv.Key))
+                    ctTargetFilter = kv.Key;
+                ImGui.PopStyleColor();
+                ImGui.PopID();
+            }
+            ImGui.EndCombo();
+        }
+
+        // A header dropdown that reads as a control: framed, ImGui's arrow button, gold border;
+        // blue text and background while a filter is set. Caller ends the combo when true.
+        private static bool BeginFilterCombo(string id, string preview, bool on)
+        {
+            ImGui.SetNextItemWidth(-1f);
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, on ? new Vector4(0.10f, 0.25f, 0.35f, 1f) : new Vector4(0.20f, 0.17f, 0.10f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.30f, 0.25f, 0.14f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.50f, 0.28f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.80f, 0.65f, 0.35f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.50f, 0.28f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.Text, on ? new Vector4(0.45f, 0.85f, 1f, 1f) : new Vector4(0.95f, 0.88f, 0.70f, 1f));
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(4f, 1f));
+            bool open = ImGui.BeginCombo(id, preview, ImGuiComboFlags.HeightLarge);
+            ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor(6);
+            return open;
         }
 
         private void DrawContentRow(int i, float iconH)
@@ -276,6 +398,8 @@ namespace Atlas
 
             ImGui.TableNextColumn();
             ImGui.TextColored(r.WhyColor, r.Why);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(r.Why);   // long labels are cut by the column width
 
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(r.Hops < 0 ? "—" : r.Hops.ToString(CultureInfo.InvariantCulture));

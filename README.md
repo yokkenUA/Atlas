@@ -52,6 +52,7 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
   atlas and clicking a row routes to it. In the castle's army window Atlas recommends the best 8
   stacks out of army + reserve (power, front/back roles, ally auras): green = take from reserve,
   red = drop; open outposts that would improve that army lead the outpost table in blue.
+  The troop table can be filtered by tier (Regular / Veteran / Elite).
   With allied armies each army gets its own colour, shown on its commander portrait too. Stacks
   that never shrink (Execratus Poleaxe) are always kept and placed in the front row, and Enduring
   buffs from several adjacent stacks stack.
@@ -61,7 +62,11 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
 - **Remember the atlas** — node content, hideouts and recruit outposts are kept per league, so
   counts and routes survive the game unloading far nodes.
 - **Content tab** — a side tab listing the maps with the content you filter for, with hops; click a
-  row and Atlas pans the atlas to it (mouse drag via window messages; moving the mouse stops it).
+  row and Atlas pans the atlas to it (mouse drag via window messages; moving the mouse more than
+  15 px stops it). The Content and Target headers are dropdown filters.
+- **Hideouts tab** — new (not yet seen) hideouts are marked NEW in the list and on the atlas, and a
+  banner pops up when an unseen hideout offers a reward from your alert list (by default 10x
+  Divine Orb, Mirror of Kalandra, Hinekora's Lock, Headhunter, Mageblood; editable in settings).
 
 ## Credits
 

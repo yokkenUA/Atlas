@@ -34,6 +34,7 @@ namespace Atlas
             public string HoOwner { get; set; }    // player hideout: owner + reward (the game unloads far nodes)
             public string HoReward { get; set; }
             public int? HoKey { get; set; }
+            public string HoSeen { get; set; }     // "owner|reward" once listed in the opened Hideouts panel
             public int? RecruitRow { get; set; }   // recruitment outpost: recruit row byte + units left
             public int? RecruitUnits { get; set; }
         }

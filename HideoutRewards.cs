@@ -34,6 +34,34 @@ namespace Atlas
             public string Reward;
             public int RewardKey;
             public int Hops = -1;          // maps away from the accessible frontier; -1 = unreachable/unknown
+            public bool Alert;             // reward is on the alert list (Settings.HideoutAlerts)
+        }
+
+        // Reward keys (EndgamePlayerHideoutRewards col1, read at row+0x08) of the shipped alert
+        // entries, so they match on every client language. From game_dat 1.0.x.
+        private static readonly Dictionary<string, int> HideoutAlertKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["10x Divine Orb"] = 47,
+            ["Hinekora's Lock"] = 53,
+            ["Mirror of Kalandra"] = 54,
+            ["Headhunter"] = 1154,
+            ["Mageblood"] = 1240,
+        };
+
+        private bool IsAlertReward(string reward, int key)
+        {
+            if (!Settings.HideoutAlertsEnabled || Settings.HideoutAlerts == null)
+                return false;
+            foreach (var e in Settings.HideoutAlerts)
+            {
+                if (string.IsNullOrWhiteSpace(e))
+                    continue;
+                if (!string.IsNullOrEmpty(reward) && reward.Contains(e.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (key > 0 && HideoutAlertKeys.TryGetValue(e.Trim(), out int k) && k == key)
+                    return true;
+            }
+            return false;
         }
 
         private readonly List<HideoutEntry> hideoutCache = new();
@@ -414,6 +442,7 @@ namespace Atlas
 
                 if (string.IsNullOrWhiteSpace(entry.Reward))
                     entry.Reward = "?";
+                entry.Alert = this.IsAlertReward(entry.Reward, entry.RewardKey);
                 hideoutCache.Add(entry);
                 if (memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem)
                     && (mem.HoOwner != entry.Owner || mem.HoReward != entry.Reward || mem.HoKey != entry.RewardKey))
@@ -438,6 +467,7 @@ namespace Atlas
                         Owner = m.HoOwner,
                         Reward = m.HoReward,
                         RewardKey = m.HoKey ?? 0,
+                        Alert = this.IsAlertReward(m.HoReward, m.HoKey ?? 0),
                     });
                 }
 
@@ -546,7 +576,8 @@ namespace Atlas
                 if (!panelRect.Contains(center.X, center.Y))
                     continue;
 
-                string text = "★ " + h.Reward;
+                bool fresh = !this.IsHideoutSeen(h);
+                string text = (fresh ? this.L("atlas.hideout_new", "NEW") + " ★ " : "★ ") + h.Reward;
                 var ts = ImGui.CalcTextSize(text);
                 var pos = new Vector2(center.X - ts.X * 0.5f, center.Y - sz.Y * 0.5f - ts.Y - 6f * uiScale);
                 if (popupRects.Count > 0 && IsUnderPopup(new RectangleF(pos.X - 4, pos.Y - 2, ts.X + 8, ts.Y + 4)))
@@ -555,8 +586,8 @@ namespace Atlas
                 drawList.AddRectFilled(pos - new Vector2(4, 2), pos + ts + new Vector2(4, 2),
                     ImGuiHelper.Color(sel ? new Vector4(0.45f, 0.3f, 0f, 0.92f) : new Vector4(0.1f, 0.08f, 0.02f, 0.88f)), 3f);
                 drawList.AddRect(pos - new Vector2(4, 2), pos + ts + new Vector2(4, 2),
-                    ImGuiHelper.Color(new Vector4(1f, 0.8f, 0.2f, 1f)), 3f);
-                drawList.AddText(pos, ImGuiHelper.Color(new Vector4(1f, 0.9f, 0.6f, 1f)), text);
+                    ImGuiHelper.Color(fresh ? HideoutNewColor : new Vector4(1f, 0.8f, 0.2f, 1f)), 3f, ImDrawFlags.None, fresh ? 2f : 1f);
+                drawList.AddText(pos, ImGuiHelper.Color(h.Alert ? HideoutAlertColor : new Vector4(1f, 0.9f, 0.6f, 1f)), text);
             }
         }
 
@@ -575,9 +606,56 @@ namespace Atlas
         private bool hoGameWasOpen;
         private Vector2 hoGameOpenSize;                    // last seen size of the game's open panel (left of its tabs)
         private readonly HashSet<string> hoSeen = new(StringComparer.Ordinal);   // hideouts shown in the open panel
+        // Hideouts that were new when the panel was opened: they keep their NEW badge until it closes.
+        private readonly HashSet<string> hoNewAtOpen = new(StringComparer.Ordinal);
+        private bool hoListWasShown;
+        private readonly HashSet<string> hoAlertDismissed = new(StringComparer.Ordinal);
+        private static readonly Vector4 HideoutNewColor = new(0.35f, 1f, 0.40f, 1f);
+        private static readonly Vector4 HideoutAlertColor = new(1f, 0.55f, 0.95f, 1f);
 
         private static string HideoutKey(HideoutEntry h) =>
             h.Owner + "|" + h.Grid.X.ToString(CultureInfo.InvariantCulture) + "," + h.Grid.Y.ToString(CultureInfo.InvariantCulture);
+
+        private static string HideoutSeenTag(HideoutEntry h) => (h.Owner ?? string.Empty) + "|" + (h.Reward ?? string.Empty);
+
+        // Seen = listed in the opened panel, this session or (remembered atlas) any earlier one.
+        private bool IsHideoutSeen(HideoutEntry h) =>
+            hoSeen.Contains(HideoutKey(h))
+            || (memNodes.TryGetValue((h.Grid.X, h.Grid.Y), out var m) && m.HoSeen == HideoutSeenTag(h));
+
+        private void MarkHideoutSeen(HideoutEntry h)
+        {
+            hoSeen.Add(HideoutKey(h));
+            if (memNodes.TryGetValue((h.Grid.X, h.Grid.Y), out var m) && m.HoSeen != HideoutSeenTag(h))
+            {
+                m.HoSeen = HideoutSeenTag(h);
+                memDirty = true;
+            }
+        }
+
+        // Called while the list is drawn: on the first frame it is shown, remember which hideouts were
+        // new; afterwards every listed hideout counts as seen.
+        private void HideoutListShown(bool shown)
+        {
+            if (shown && !hoListWasShown)
+            {
+                hoNewAtOpen.Clear();
+                foreach (var h in hideoutCache)
+                    if (!this.IsHideoutSeen(h))
+                        hoNewAtOpen.Add(HideoutKey(h));
+            }
+            else if (!shown && hoListWasShown)
+                hoNewAtOpen.Clear();
+            hoListWasShown = shown;
+            if (shown)
+                foreach (var h in hideoutCache)
+                {
+                    // A hideout that streams in while the list is open is new too.
+                    if (!this.IsHideoutSeen(h))
+                        hoNewAtOpen.Add(HideoutKey(h));
+                    this.MarkHideoutSeen(h);
+                }
+        }
 
         private static RectangleF ElementScreenRect(IntPtr addr)
         {
@@ -672,15 +750,20 @@ namespace Atlas
             hoGameWasOpen = gameOpen;
 
             int total = hideoutCache.Count, fresh = 0;
+            bool freshAlert = false;
             foreach (var h in hideoutCache)
-                if (!hoSeen.Contains(HideoutKey(h)))
+                if (!this.IsHideoutSeen(h))
+                {
                     fresh++;
+                    freshAlert |= h.Alert;
+                }
+            this.DrawHideoutAlertBanner();
 
             // The tab button.
             var btnPos = new Vector2(tabs.X, tabs.Bottom + tabW * 0.04f);
             var btnSize = new Vector2(tabW, tabW * 0.72f);
             if (this.DrawSideTab("##AtlasHideoutTab", btnPos, btnSize, tabW, this.L("atlas.hideout_tab", "Hideouts"),
-                    fresh.ToString(CultureInfo.InvariantCulture), fresh > 0 ? new Vector4(0.35f, 1f, 0.40f, 1f) : new Vector4(0.6f, 0.6f, 0.6f, 1f),
+                    fresh.ToString(CultureInfo.InvariantCulture), freshAlert ? HideoutAlertColor : fresh > 0 ? HideoutNewColor : new Vector4(0.6f, 0.6f, 0.6f, 1f),
                     "/" + total.ToString(CultureInfo.InvariantCulture), hoPanelOpen,
                     this.L("atlas.hideout_tab_hint", "New / all hideouts in the loaded atlas area. Click to open the list; opening it marks them as seen.")))
             {
@@ -690,14 +773,72 @@ namespace Atlas
             }
 
             if (!hoPanelOpen)
+            {
+                this.HideoutListShown(false);
                 return;
+            }
 
             if (this.BeginSidePanel("##AtlasHideoutPanel", panel, tabs, tabW, gameOpen, this.L("atlas.hideout_title", "Hideout rewards"), ref hoPanelOpen))
+            {
+                this.HideoutListShown(true);
                 this.DrawHideoutBody();
+            }
             ImGui.End();
+        }
 
+        // Banner at the top of the screen while a not-yet-seen hideout offers an alert reward.
+        // "Show" pans the atlas there and routes to it; × hides the banner for these hideouts.
+        private void DrawHideoutAlertBanner()
+        {
+            if (!Settings.HideoutAlertsEnabled)
+                return;
+            List<HideoutEntry> hits = null;
             foreach (var h in hideoutCache)
-                hoSeen.Add(HideoutKey(h));
+                if (h.Alert && !this.IsHideoutSeen(h) && !hoAlertDismissed.Contains(HideoutKey(h)))
+                    (hits ??= new List<HideoutEntry>()).Add(h);
+            if (hits == null)
+                return;
+            hits.Sort((a, b) => HopsSortKey(a).CompareTo(HopsSortKey(b)));
+
+            var disp = ImGui.GetIO().DisplaySize;
+            ImGui.SetNextWindowPos(new Vector2(disp.X * 0.5f, disp.Y * 0.08f), ImGuiCond.Always, new Vector2(0.5f, 0f));
+            ImGui.SetNextWindowBgAlpha(0.94f);
+            ImGui.PushStyleColor(ImGuiCol.Border, HideoutAlertColor);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 2f);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 5f);
+            const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove
+                | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
+            bool vis = ImGui.Begin("##AtlasHideoutAlert", flags);
+            ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor();
+            if (vis)
+            {
+                this.SideCapture(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+                ImGui.TextColored(HideoutAlertColor, this.L("atlas.hideout_alert_title", "★ Valuable hideout reward found"));
+                ImGui.SameLine();
+                if (ImGui.SmallButton("×##hoalertclose"))
+                    foreach (var h in hits)
+                        hoAlertDismissed.Add(HideoutKey(h));
+                int shown = 0;
+                foreach (var h in hits)
+                {
+                    if (++shown > 4)
+                    {
+                        ImGui.TextDisabled(this.LF("atlas.hideout_alert_more", "... and {0} more", hits.Count - 4));
+                        break;
+                    }
+                    ImGui.TextUnformatted(string.Format(CultureInfo.InvariantCulture, "{0}  ·  {1}  ·  {2}", h.Reward,
+                        string.IsNullOrEmpty(h.Owner) ? "?" : h.Owner,
+                        h.Hops < 0 ? "—" : this.LF("atlas.hideout_alert_away", "{0} maps away", h.Hops)));
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton(this.L("atlas.hideout_alert_show", "Show") + "##hoal" + HideoutKey(h)))
+                    {
+                        hideoutSelected = h.Grid;
+                        this.PanTo(h.Grid, (string.IsNullOrEmpty(h.Owner) ? "?" : h.Owner) + " - " + h.Reward);
+                    }
+                }
+            }
+            ImGui.End();
         }
 
         // Fallback when the atlas side panel isn't found: the old free-floating window.
@@ -713,6 +854,7 @@ namespace Atlas
 
             if (!open)
                 Settings.ShowHideoutRewardsWindow = false;
+            this.HideoutListShown(true);
             this.DrawHideoutBody();
             ImGui.End();
         }
@@ -738,7 +880,8 @@ namespace Atlas
             var groups = filtered
                 .GroupBy(h => h.Reward)
                 .Select(g => new { Reward = g.Key, Items = g.OrderBy(HopsSortKey).ToList() })
-                .OrderBy(g => HopsSortKey(g.Items[0]))
+                .OrderBy(g => g.Items.Exists(h => hoNewAtOpen.Contains(HideoutKey(h))) ? 0 : 1)   // new ones on top
+                .ThenBy(g => HopsSortKey(g.Items[0]))
                 .ThenBy(g => g.Reward, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
@@ -753,7 +896,20 @@ namespace Atlas
                 {
                     ImGui.TableNextRow();
                     ImGui.TableNextColumn();
+                    int gNew = g.Items.Count(h => hoNewAtOpen.Contains(HideoutKey(h)));
+                    bool gAlert = g.Items.Exists(h => h.Alert);
+                    if (gAlert)
+                        ImGui.PushStyleColor(ImGuiCol.Text, HideoutAlertColor);
+                    if (gNew > 0)
+                        ImGui.SetNextItemOpen(true, ImGuiCond.Appearing);
                     bool expanded = ImGui.TreeNodeEx(g.Reward + "##" + g.Reward, ImGuiTreeNodeFlags.SpanFullWidth);
+                    if (gAlert)
+                        ImGui.PopStyleColor();
+                    if (gNew > 0)
+                    {
+                        ImGui.SameLine();
+                        ImGui.TextColored(HideoutNewColor, this.LF("atlas.hideout_new_count", "{0} new", gNew));
+                    }
                     ImGui.TableNextColumn();
                     ImGui.TextUnformatted(g.Items.Count.ToString(CultureInfo.InvariantCulture));
                     ImGui.TableNextColumn();
@@ -774,6 +930,11 @@ namespace Atlas
                             // Select (route) and pan the atlas to the hideout, like a Content row.
                             hideoutSelected = h.Grid;
                             this.PanTo(h.Grid, (string.IsNullOrEmpty(h.Owner) ? "?" : h.Owner) + " - " + h.Reward);
+                        }
+                        if (hoNewAtOpen.Contains(HideoutKey(h)))
+                        {
+                            ImGui.SameLine();
+                            ImGui.TextColored(HideoutNewColor, this.L("atlas.hideout_new", "NEW"));
                         }
                         if (hoBugByHideout.TryGetValue(h.Grid, out int bugN))
                         {

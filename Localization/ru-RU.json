@@ -421,5 +421,19 @@
   "atlas.content_why_arbiter": "Арбитр",
   "atlas.content_why_recruit": "Рекрут",
   "atlas.content_col_why": "Цель",
-  "atlas.content_tab_hint2": "Карты, к которым оверлей строит маршруты (Maps content и другие вкладки): {0} (сейчас загружено игрой: {1}). Нажмите, чтобы открыть список."
+  "atlas.content_tab_hint2": "Карты, к которым оверлей строит маршруты (Maps content и другие вкладки): {0} (сейчас загружено игрой: {1}). Нажмите, чтобы открыть список.",
+  "atlas.hideout_new": "НОВОЕ",
+  "atlas.hideout_new_count": "новых: {0}",
+  "atlas.hideout_alert_title": "★ Найдено убежище с ценной наградой",
+  "atlas.hideout_alert_more": "... и ещё {0}",
+  "atlas.hideout_alert_away": "{0} карт",
+  "atlas.hideout_alert_show": "Показать",
+  "atlas.hideout_alerts": "Оповещать о ценных наградах убежищ",
+  "atlas.hideout_alerts_hint": "Баннер вверху атласа, когда ещё не просмотренное убежище предлагает одну из этих наград. Запись совпадает с любой наградой, в названии которой она есть (\"Divine\" — все награды Divine Orb). На русском клиенте названия наград русские; стандартные записи работают на любом языке.",
+  "atlas.hideout_alert_add_hint": "название награды или его часть",
+  "atlas.hideout_alert_add": "Добавить",
+  "atlas.content_filter_hint": "Показать только карты с одним контентом",
+  "atlas.content_filter_all": "Все ({0})",
+  "atlas.recruit_tiers": "Тиры:",
+  "atlas.content_target_filter_hint": "Показать только карты одной цели"
 }

@@ -109,6 +109,8 @@ namespace Atlas
         // Recruitment Outposts on the atlas: table in the Factions tab + troop label on the node itself.
         public bool RecruitMapLabels = true;
         public bool RecruitOpenOnly = false;
+        // Tiers shown in the recruitment table: bit 0 Regular, bit 1 Veteran, bit 2 Elite.
+        public int RecruitTierMask = 7;
         // Troops ticked in the recruitment table (ConquerorsTroopTypes Id, one per tier). Their outposts
         // get a ring on the atlas and are route targets like content-route matches.
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
@@ -176,6 +178,12 @@ namespace Atlas
         // and a reward label drawn over each on-screen hideout node.
         public bool ShowHideoutRewardsWindow = false;
         public bool ShowHideoutRewardLabels = true;
+        // Rewards that raise an alert when a not-yet-seen hideout offers one: a reward name matches
+        // when it contains the entry (case-insensitive). The shipped entries also match by reward key,
+        // so they work on every client language.
+        public bool HideoutAlertsEnabled = true;
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> HideoutAlerts = ["10x Divine Orb", "Mirror of Kalandra", "Hinekora's Lock", "Headhunter", "Mageblood"];
 
         // Persisted reward wish-list for the planner window: '|'-joined short reward labels picked
         // in the filter dropdown, OR-matched (a chain is shown when ANY selected reward is in it).
