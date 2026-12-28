@@ -53,7 +53,7 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
   stacks out of army + reserve (power, front/back roles, ally auras): green = take from reserve,
   red = drop; open outposts that would improve that army lead the outpost table in blue.
   The troop table can be filtered by tier (Regular / Veteran / Elite). Bugged outposts that are open
-  but have 0 units to hire are hidden (*Hide bugged outposts with 0 units*).
+  but have 0 units to hire are left out.
   With allied armies each army gets its own colour, shown on its commander portrait too. Stacks
   that never shrink (Execratus Poleaxe) are always kept and placed in the front row, and Enduring
   buffs from several adjacent stacks stack.

@@ -289,7 +289,6 @@
   "atlas.recruit_abil_hint": "能力にチェックを入れると、その能力を持つ部隊の前哨地をすべてマークします（部隊にチェックを入れるのと同じ。複数＝いずれか）。能力にカーソルを合わせると、持っている部隊が表示されます。",
   "atlas.recruit_abil_none": "能力データ (conqabilities.json) が読み込まれていません。",
   "atlas.recruit_open_only": "雇用可能のみ",
-  "atlas.recruit_hide_empty": "ユニット数0の不具合拠点を非表示",
   "atlas.recruit_count": "拠点:",
   "atlas.recruit_none": "募集拠点が見つかりません（アトラスを開いてください）。",
   "atlas.recruit_col_troop": "兵種",

@@ -289,7 +289,6 @@
   "atlas.recruit_abil_hint": "勾选一项能力，即可标记所有部队拥有该能力的前哨（与勾选部队相同，多项 = 任一）。将鼠标悬停在能力上可查看拥有它的部队。",
   "atlas.recruit_abil_none": "能力数据 (conqabilities.json) 未加载。",
   "atlas.recruit_open_only": "仅显示开放招募的",
-  "atlas.recruit_hide_empty": "隐藏单位数为 0 的异常前哨",
   "atlas.recruit_count": "前哨:",
   "atlas.recruit_none": "未找到招募前哨（请打开星图）。",
   "atlas.recruit_col_troop": "部队",

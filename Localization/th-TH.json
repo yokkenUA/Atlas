@@ -289,7 +289,6 @@
   "atlas.recruit_abil_hint": "ติ๊กความสามารถเพื่อทำเครื่องหมายทุกด่านที่กองกำลังมีความสามารถนั้น เหมือนการติ๊กกองกำลัง (หลายอัน = อันใดอันหนึ่ง) ชี้ที่ความสามารถเพื่อดูกองกำลังที่มี",
   "atlas.recruit_abil_none": "ไม่ได้โหลดข้อมูลความสามารถ (conqabilities.json)",
   "atlas.recruit_open_only": "เฉพาะที่เปิดรับจ้าง",
-  "atlas.recruit_hide_empty": "ซ่อนด่านที่บั๊กและมี 0 หน่วย",
   "atlas.recruit_count": "ด่าน:",
   "atlas.recruit_none": "ไม่พบด่านเกณฑ์ทหาร (เปิดแอตลาส)",
   "atlas.recruit_col_troop": "กองกำลัง",

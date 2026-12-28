@@ -289,7 +289,6 @@
   "atlas.recruit_abil_hint": "Hake eine Fähigkeit an, um jeden Außenposten zu markieren, dessen Truppe sie hat, wie beim Anhaken der Truppe (mehrere = eine davon). Fahre über eine Fähigkeit für die Truppen, die sie haben.",
   "atlas.recruit_abil_none": "Fähigkeitsdaten (conqabilities.json) nicht geladen.",
   "atlas.recruit_open_only": "Nur zur Anwerbung offene",
-  "atlas.recruit_hide_empty": "Fehlerhafte Außenposten mit 0 Einheiten ausblenden",
   "atlas.recruit_count": "Posten:",
   "atlas.recruit_none": "Keine Rekrutierungsposten gefunden (Atlas öffnen).",
   "atlas.recruit_col_troop": "Truppe",

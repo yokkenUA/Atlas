@@ -43,7 +43,7 @@ namespace Atlas
             public AtlasNodeState State;
             public ConqTroop Troop;   // null if the row is unknown to conquerors.json
             public int Cost;
-            public int Units;         // -1 = unknown (outpost not open for hire), 0 = open but bugged: nobody to hire
+            public int Units;         // -1 = unknown (outpost not open for hire)
             public long TotalPower => Units > 0 && Troop != null ? (long)Units * Troop.Power : -1;
             public long TotalGold => Units > 0 ? (long)Units * Cost : -1;   // the whole stack is hired at once
             public double TeamGain = -1;   // % team-strength gain for the recommended army (team builder), -1 = none
@@ -182,8 +182,9 @@ namespace Atlas
             recruitNextRefresh = 0;   // re-mark the atlas now, not on the next half-second tick
         }
 
-        private bool HideEmptyOutpost(AtlasNodeState state, int units) =>
-            Settings.RecruitHideEmpty && state == AtlasNodeState.AccessibleNow && units == 0;
+        // Open with nobody to hire: a game bug. Such outposts are left out everywhere.
+        private static bool IsEmptyOutpost(AtlasNodeState state, int units) =>
+            state == AtlasNodeState.AccessibleNow && units == 0;
 
         private void EnsureRecruitTiers()
         {
@@ -278,7 +279,7 @@ namespace Atlas
                         mem.RecruitUnits = units;
                     this.MemChanged();
                 }
-                if (this.HideEmptyOutpost(nd.State, units))
+                if (IsEmptyOutpost(nd.State, units))
                 {
                     recruitDiagEmpty++;
                     recruitEmptyNodes.Add(nd.Address);
@@ -322,7 +323,7 @@ namespace Atlas
                     continue;
                 // Remembered as open without a count = seen open without the stat: 0 units, as above.
                 int memUnits = m.RecruitUnits ?? (m.State == (int)AtlasNodeState.AccessibleNow ? 0 : -1);
-                if (this.HideEmptyOutpost((AtlasNodeState)m.State, memUnits))
+                if (IsEmptyOutpost((AtlasNodeState)m.State, memUnits))
                     continue;
                 recruitOutposts.Add(new RecruitOutpost
                 {
@@ -480,9 +481,6 @@ namespace Atlas
             ImGui.Checkbox(this.L("atlas.recruit_labels", "Label recruitment outposts with their troop"), ref Settings.RecruitMapLabels);
             ImGui.SameLine();
             ImGui.Checkbox(this.L("atlas.recruit_open_only", "Open for hire only"), ref Settings.RecruitOpenOnly);
-            ImGui.SameLine();
-            if (ImGui.Checkbox(this.L("atlas.recruit_hide_empty", "Hide bugged outposts with 0 units"), ref Settings.RecruitHideEmpty))
-                recruitNextRefresh = 0;
             ImGui.TextUnformatted(this.L("atlas.recruit_tiers", "Tiers:"));
             for (int b = 0; b < 3; b++)
             {

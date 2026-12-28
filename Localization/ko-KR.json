@@ -289,7 +289,6 @@
   "atlas.recruit_abil_hint": "능력을 체크하면 그 능력을 가진 부대의 전초기지를 모두 표시합니다 (부대를 체크하는 것과 같음, 여러 개 = 그중 하나). 능력에 마우스를 올리면 해당 부대가 표시됩니다.",
   "atlas.recruit_abil_none": "능력 데이터 (conqabilities.json)를 불러오지 못했습니다.",
   "atlas.recruit_open_only": "고용 가능만",
-  "atlas.recruit_hide_empty": "유닛이 0인 버그 전초기지 숨기기",
   "atlas.recruit_count": "전초기지:",
   "atlas.recruit_none": "모집 전초기지를 찾지 못했습니다 (아틀라스를 여세요).",
   "atlas.recruit_col_troop": "병종",
