@@ -105,6 +105,8 @@ namespace Atlas
         // Recruitment Outposts on the atlas: table in the Factions tab + troop label on the node itself.
         public bool RecruitMapLabels = true;
         public bool RecruitOpenOnly = false;
+        // Leave out open outposts with 0 units: a game bug, there is nobody to hire.
+        public bool RecruitHideEmpty = true;
         // Tiers shown in the recruitment table: bit 0 Regular, bit 1 Veteran, bit 2 Elite.
         public int RecruitTierMask = 7;
         // Troops ticked in the recruitment table (ConquerorsTroopTypes Id, one per tier). Their outposts

@@ -43,7 +43,7 @@ namespace Atlas
             public AtlasNodeState State;
             public ConqTroop Troop;   // null if the row is unknown to conquerors.json
             public int Cost;
-            public int Units;         // -1 = unknown (outpost not open for hire)
+            public int Units;         // -1 = unknown (outpost not open for hire), 0 = open but bugged: nobody to hire
             public long TotalPower => Units > 0 && Troop != null ? (long)Units * Troop.Power : -1;
             public long TotalGold => Units > 0 ? (long)Units * Cost : -1;   // the whole stack is hired at once
             public double TeamGain = -1;   // % team-strength gain for the recommended army (team builder), -1 = none
@@ -117,6 +117,8 @@ namespace Atlas
         private const string RecruitIconName = "WorldMapHireButtonNormal";
         // Not-yet-done outposts whose troop is ticked: never culled by the hide filters (Atlas.cs).
         private readonly HashSet<IntPtr> recruitWantedNodes = new();
+        // Hidden bugged outposts (open, 0 units): their atlas labels are left out too (Atlas.cs).
+        private readonly HashSet<IntPtr> recruitEmptyNodes = new();
         // Wanted outposts the game has unloaded (remembered row byte; per league memory).
         private readonly HashSet<(int X, int Y)> recruitWantedRemembered = new();
         // Every wanted, not-done outpost by grid, loaded or remembered (the Content tab's target test,
@@ -132,7 +134,7 @@ namespace Atlas
         private bool recruitSortAsc;
         // Diagnostics of the last RefreshRecruitOutposts run.
         private long recruitDiagTicks;
-        private int recruitDiagNodes, recruitDiagConqNodes, recruitDiagTroopOk, recruitDiagUnitsKnown;
+        private int recruitDiagNodes, recruitDiagConqNodes, recruitDiagTroopOk, recruitDiagUnitsKnown, recruitDiagEmpty;
         private readonly SortedSet<string> recruitDiagIds = new(StringComparer.Ordinal);
         private readonly SortedSet<string> recruitDiagBadRows = new(StringComparer.Ordinal);
         private string recruitDiagSkip = "never ran (atlas draw pass not reached)";
@@ -180,6 +182,9 @@ namespace Atlas
             recruitNextRefresh = 0;   // re-mark the atlas now, not on the next half-second tick
         }
 
+        private bool HideEmptyOutpost(AtlasNodeState state, int units) =>
+            Settings.RecruitHideEmpty && state == AtlasNodeState.AccessibleNow && units == 0;
+
         private void EnsureRecruitTiers()
         {
             if (recruitTiersByName != null || conqRecruitByRow == null || conqByRow == null)
@@ -215,11 +220,12 @@ namespace Atlas
             recruitShortLabels.Clear();
             recruitTiers.Clear();
             recruitWantedNodes.Clear();
+            recruitEmptyNodes.Clear();
             recruitWantedRemembered.Clear();
             recruitWantedGrids.Clear();
             recruitDiagTicks = now;
             recruitDiagNodes = nodeCache.Count;
-            recruitDiagConqNodes = recruitDiagUnitsKnown = recruitDiagTroopOk = 0;
+            recruitDiagConqNodes = recruitDiagUnitsKnown = recruitDiagTroopOk = recruitDiagEmpty = 0;
             recruitDiagIds.Clear();
             recruitDiagBadRows.Clear();
             if (!ConqEnsureData() || conqRecruitByRow == null)
@@ -258,8 +264,26 @@ namespace Atlas
                             units = value;
                             break;
                         }
+                memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem);
+                // Open without the stat = 0 units (the hire panel shows 0), unless a count was seen before.
+                if (units < 0 && nd.State == AtlasNodeState.AccessibleNow)
+                    units = mem?.RecruitUnits ?? 0;
                 if (units > 0)
                     recruitDiagUnitsKnown++;
+                if (mem != null
+                    && (mem.RecruitRow != row || (units >= 0 && mem.RecruitUnits != units)))
+                {
+                    mem.RecruitRow = row;
+                    if (units >= 0)
+                        mem.RecruitUnits = units;
+                    this.MemChanged();
+                }
+                if (this.HideEmptyOutpost(nd.State, units))
+                {
+                    recruitDiagEmpty++;
+                    recruitEmptyNodes.Add(nd.Address);
+                    continue;
+                }
                 var o = new RecruitOutpost
                 {
                     Address = nd.Address,
@@ -282,14 +306,6 @@ namespace Atlas
                     recruitWantedNodes.Add(nd.Address);
                     recruitWantedGrids.Add((nd.GridPosition.X, nd.GridPosition.Y));
                 }
-                if (memNodes.TryGetValue((nd.GridPosition.X, nd.GridPosition.Y), out var mem)
-                    && (mem.RecruitRow != row || (units > 0 && mem.RecruitUnits != units)))
-                {
-                    mem.RecruitRow = row;
-                    if (units > 0)
-                        mem.RecruitUnits = units;
-                    this.MemChanged();
-                }
             }
 
             // Outposts out of the loaded area: their remembered recruit row. They join the list (no
@@ -303,6 +319,8 @@ namespace Atlas
                 if (m.RecruitRow is not { } r || memLoaded.Contains(kv.Key))
                     continue;
                 if (!conqRecruitByRow.TryGetValue(r, out var rec) || !conqByRow.TryGetValue(rec.Troop, out var troop))
+                    continue;
+                if (this.HideEmptyOutpost((AtlasNodeState)m.State, m.RecruitUnits ?? -1))
                     continue;
                 recruitOutposts.Add(new RecruitOutpost
                 {
@@ -460,6 +478,9 @@ namespace Atlas
             ImGui.Checkbox(this.L("atlas.recruit_labels", "Label recruitment outposts with their troop"), ref Settings.RecruitMapLabels);
             ImGui.SameLine();
             ImGui.Checkbox(this.L("atlas.recruit_open_only", "Open for hire only"), ref Settings.RecruitOpenOnly);
+            ImGui.SameLine();
+            if (ImGui.Checkbox(this.L("atlas.recruit_hide_empty", "Hide bugged outposts with 0 units"), ref Settings.RecruitHideEmpty))
+                recruitNextRefresh = 0;
             ImGui.TextUnformatted(this.L("atlas.recruit_tiers", "Tiers:"));
             for (int b = 0; b < 3; b++)
             {

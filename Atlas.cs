@@ -1061,6 +1061,9 @@ namespace Atlas
                             continue;
                         if (Settings.HideAvailableMaps && available && !routeTarget && !ritualCand && !hoKeep)
                             continue;
+                        // Bugged outposts (open, 0 units to hire).
+                        if (recruitEmptyNodes.Contains(nd.Address) && !routeTarget && !ritualCand && !hoKeep)
+                            continue;
                     }
 
                     // Screen position read LIVE per frame (this atlas scrolls by moving the nodes' own

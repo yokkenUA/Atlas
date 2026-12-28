@@ -289,6 +289,7 @@
   "atlas.recruit_abil_hint": "Coche une capacité pour marquer chaque avant-poste dont la troupe la possède, comme en cochant la troupe (plusieurs = l'une d'elles). Survole une capacité pour voir les troupes qui l'ont.",
   "atlas.recruit_abil_none": "Données des capacités (conqabilities.json) non chargées.",
   "atlas.recruit_open_only": "Ouverts au recrutement uniquement",
+  "atlas.recruit_hide_empty": "Masquer les avant-postes bogués à 0 unité",
   "atlas.recruit_count": "Avant-postes :",
   "atlas.recruit_none": "Aucun avant-poste de recrutement trouvé (ouvrez l'atlas).",
   "atlas.recruit_col_troop": "Troupe",

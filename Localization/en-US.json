@@ -291,6 +291,7 @@
   "atlas.recruit_abil_hint": "Tick an ability to mark every outpost whose troop has it, like ticking the troop (several = any of them). Hover an ability for the troops that have it.",
   "atlas.recruit_abil_none": "Ability data (conqabilities.json) not loaded.",
   "atlas.recruit_open_only": "Open for hire only",
+  "atlas.recruit_hide_empty": "Hide bugged outposts with 0 units",
   "atlas.recruit_count": "Outposts:",
   "atlas.recruit_none": "No recruitment outposts found (open the atlas).",
   "atlas.recruit_col_troop": "Troop",

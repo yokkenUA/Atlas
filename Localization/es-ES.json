@@ -289,6 +289,7 @@
   "atlas.recruit_abil_hint": "Marca una habilidad para señalar cada puesto cuya tropa la tenga, como al marcar la tropa (varias = cualquiera). Pasa el ratón por una habilidad para ver las tropas que la tienen.",
   "atlas.recruit_abil_none": "Datos de habilidades (conqabilities.json) no cargados.",
   "atlas.recruit_open_only": "Solo abiertos para reclutar",
+  "atlas.recruit_hide_empty": "Ocultar puestos con error y 0 unidades",
   "atlas.recruit_count": "Puestos:",
   "atlas.recruit_none": "No se encontraron puestos de reclutamiento (abre el atlas).",
   "atlas.recruit_col_troop": "Tropa",
