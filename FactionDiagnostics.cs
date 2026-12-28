@@ -465,9 +465,10 @@ namespace Atlas
             }
             Diag(recruitDiagConqNodes > 0 ? DiagLevel.Ok : DiagLevel.Warn,
                 $"nodes with a Conquerors* MapId: {recruitDiagConqNodes}" + (recruitDiagIds.Count > 0 ? " (" + string.Join(", ", recruitDiagIds) + ")" : string.Empty));
-            int n = recruitOutposts.Count;
+            int n = recruitOutposts.Count + recruitDiagEmpty;
             Diag(n > 0 ? DiagLevel.Ok : recruitDiagConqNodes > 0 ? DiagLevel.Fail : DiagLevel.Warn,
-                $"matched as outposts (MapId Conquerors*Recruit*): {n}");
+                $"matched as outposts (MapId Conquerors*Recruit*): {n}"
+                + (recruitDiagEmpty > 0 ? $", hidden with 0 units: {recruitDiagEmpty}" : string.Empty));
             if (n > 0)
             {
                 Diag(recruitDiagTroopOk == n ? DiagLevel.Ok : DiagLevel.Fail,
