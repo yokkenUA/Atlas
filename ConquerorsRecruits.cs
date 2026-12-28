@@ -320,7 +320,9 @@ namespace Atlas
                     continue;
                 if (!conqRecruitByRow.TryGetValue(r, out var rec) || !conqByRow.TryGetValue(rec.Troop, out var troop))
                     continue;
-                if (this.HideEmptyOutpost((AtlasNodeState)m.State, m.RecruitUnits ?? -1))
+                // Remembered as open without a count = seen open without the stat: 0 units, as above.
+                int memUnits = m.RecruitUnits ?? (m.State == (int)AtlasNodeState.AccessibleNow ? 0 : -1);
+                if (this.HideEmptyOutpost((AtlasNodeState)m.State, memUnits))
                     continue;
                 recruitOutposts.Add(new RecruitOutpost
                 {
@@ -328,7 +330,7 @@ namespace Atlas
                     State = (AtlasNodeState)m.State,
                     Troop = troop,
                     Cost = rec.Cost,
-                    Units = m.RecruitUnits ?? -1,
+                    Units = memUnits,
                 });
                 if (m.State == (int)AtlasNodeState.CompletedBase)
                     continue;
