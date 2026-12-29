@@ -437,7 +437,9 @@ namespace Atlas
             }
 
             // Tier filter (Regular / Veteran / Elite); a troop row unknown to conquerors.json always shows.
-            bool TierOk(ConqTroop t) => t == null || (Settings.RecruitTierMask & (1 << Math.Clamp(t.Veterancy, 0, 2))) != 0;
+            // No tier ticked = all tiers, so the table is never empty because of the filter.
+            int tierMask = (Settings.RecruitTierMask & 7) == 0 ? 7 : Settings.RecruitTierMask;
+            bool TierOk(ConqTroop t) => t == null || (tierMask & (1 << Math.Clamp(t.Veterancy, 0, 2))) != 0;
             foreach (var o in recruitOutposts)
             {
                 if (Settings.RecruitOpenOnly && o.State != AtlasNodeState.AccessibleNow)
