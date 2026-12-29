@@ -43,19 +43,19 @@ namespace Atlas
     // One ConquerorsTroopTypes row as exported by gen_conquerors.py (json/conquerors.json).
     internal sealed class ConqTroop
     {
-        public int Row;
-        public string Id;
-        public string Name;
-        public int Power;
-        public int Life;
-        public int Damage;
-        public int AttackMs;
-        public string[] Tags = Array.Empty<string>();
-        public string[] Resists = Array.Empty<string>();
-        public string[] Props = Array.Empty<string>();
-        public string[] EffectiveVs = Array.Empty<string>();
-        public int Location;       // 0 FrontSides, 1 BackSides, 2 FrontCentre, 3 BackCentre
-        public int Veterancy;      // 0 Regular, 1 Veteran, 2 Elite
+        public int Row { get; init; }
+        public string Id { get; init; }
+        public string Name { get; init; }
+        public int Power { get; init; }
+        public int Life { get; init; }
+        public int Damage { get; init; }
+        public int AttackMs { get; init; }
+        public string[] Tags { get; init; } = Array.Empty<string>();
+        public string[] Resists { get; init; } = Array.Empty<string>();
+        public string[] Props { get; init; } = Array.Empty<string>();
+        public string[] EffectiveVs { get; init; } = Array.Empty<string>();
+        public int Location { get; init; }       // 0 FrontSides, 1 BackSides, 2 FrontCentre, 3 BackCentre
+        public int Veterancy { get; init; }      // 0 Regular, 1 Veteran, 2 Elite
 
         // Element bits shared by damage and resistance masks.
         public const int Fire = 1, Cold = 2, Lightning = 4, Physical = 8;

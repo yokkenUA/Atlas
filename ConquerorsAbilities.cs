@@ -18,10 +18,10 @@ namespace Atlas
     {
         private sealed class ConqAbility
         {
-            public string Id;
-            public string Name;
-            public string Desc;
-            public string Icon;
+            public string Id { get; init; }
+            public string Name { get; init; }
+            public string Desc { get; init; }
+            public string Icon { get; init; }
         }
 
         private List<ConqAbility> conqAbilities;
