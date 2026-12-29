@@ -125,7 +125,7 @@ namespace Atlas
                 ImGui.TableNextColumn();
                 ImGui.PushID("ab:" + a.Id);
                 bool v = ticked;
-                if (ImGui.Checkbox("##w", ref v))
+                if (TableCheckbox("##w", ref v))
                     ToggleWantedAbility(a.Id);
                 ImGui.SameLine();
                 DrawAbilityIcon(a.Icon, icon);
