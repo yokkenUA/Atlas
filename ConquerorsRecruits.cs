@@ -44,6 +44,7 @@ namespace Atlas
             public ConqTroop Troop;   // null if the row is unknown to conquerors.json
             public int Cost;
             public int Units;         // -1 = unknown (outpost not open for hire)
+            public int Away = -1;     // maps away, as in the Content list; -1 = no known route
             public long TotalPower => Units > 0 && Troop != null ? (long)Units * Troop.Power : -1;
             public long TotalGold => Units > 0 ? (long)Units * Cost : -1;   // the whole stack is hired at once
             public double TeamGain = -1;   // % team-strength gain for the recommended army (team builder), -1 = none
@@ -182,6 +183,43 @@ namespace Atlas
             recruitNextRefresh = 0;   // re-mark the atlas now, not on the next half-second tick
         }
 
+        // Most maps away an outpost of this troop may be to get marked; -1 = any distance.
+        private int RecruitMaxAwayOf(ConqTroop t) =>
+            t != null && Settings.RecruitMaxAway != null && Settings.RecruitMaxAway.TryGetValue(t.Id, out int max) ? max : -1;
+
+        private void SetRecruitMaxAway(ConqTroop t, int max)
+        {
+            if (t == null)
+                return;
+            Settings.RecruitMaxAway ??= new Dictionary<string, int>();
+            if (max < 0)
+                Settings.RecruitMaxAway.Remove(t.Id);
+            else
+                Settings.RecruitMaxAway[t.Id] = max;
+            recruitNextRefresh = 0;
+        }
+
+        private bool RecruitAwayOk(RecruitOutpost o)
+        {
+            int max = RecruitMaxAwayOf(o.Troop);
+            return max < 0 || (o.Away >= 0 && o.Away <= max);
+        }
+
+        // Ticked (troop or ability), not hired yet and within the troop's distance limit.
+        private bool IsOutpostWanted(RecruitOutpost o) =>
+            o.State != AtlasNodeState.CompletedBase
+            && (IsRecruitWanted(o.Troop) || HasWantedAbility(o.Troop))
+            && RecruitAwayOk(o);
+
+        // Changes with the set of marked outposts: a map run can bring one within its limit.
+        private string RecruitWantedKey()
+        {
+            int hash = 0;
+            foreach (var g in recruitWantedGrids)
+                hash ^= HashCode.Combine(g.X, g.Y);
+            return recruitWantedGrids.Count.ToString(CultureInfo.InvariantCulture) + ":" + hash.ToString(CultureInfo.InvariantCulture);
+        }
+
         // Open with nobody to hire: a game bug. Such outposts are left out everywhere.
         private static bool IsEmptyOutpost(AtlasNodeState state, int units) =>
             state == AtlasNodeState.AccessibleNow && units == 0;
@@ -236,6 +274,7 @@ namespace Atlas
             }
             recruitDiagSkip = null;
             EnsureRecruitTiers();
+            var (cameFrom, sources) = this.PoolRouteTree();
 
             var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
             foreach (var nd in nodeCache)
@@ -293,6 +332,7 @@ namespace Atlas
                     Troop = troop,
                     Cost = rec?.Cost ?? 0,
                     Units = units,
+                    Away = HopsFromAccessible(nd.GridPosition, cameFrom, sources),
                 };
                 recruitOutposts.Add(o);
                 if (troop != null)
@@ -302,7 +342,7 @@ namespace Atlas
                     recruitShortLabels[nd.Address] = troop.Name + count;
                     recruitTiers[nd.Address] = troop.Veterancy;
                 }
-                if (o.State != AtlasNodeState.CompletedBase && (IsRecruitWanted(troop) || HasWantedAbility(troop)))
+                if (IsOutpostWanted(o))
                 {
                     recruitWantedNodes.Add(nd.Address);
                     recruitWantedGrids.Add((nd.GridPosition.X, nd.GridPosition.Y));
@@ -325,17 +365,18 @@ namespace Atlas
                 int memUnits = m.RecruitUnits ?? (m.State == (int)AtlasNodeState.AccessibleNow ? 0 : -1);
                 if (IsEmptyOutpost((AtlasNodeState)m.State, memUnits))
                     continue;
-                recruitOutposts.Add(new RecruitOutpost
+                var grid = new StdTuple2D<int>(kv.Key.X, kv.Key.Y);
+                var o = new RecruitOutpost
                 {
-                    Grid = new StdTuple2D<int>(kv.Key.X, kv.Key.Y),
+                    Grid = grid,
                     State = (AtlasNodeState)m.State,
                     Troop = troop,
                     Cost = rec.Cost,
                     Units = memUnits,
-                });
-                if (m.State == (int)AtlasNodeState.CompletedBase)
-                    continue;
-                if (IsRecruitWanted(troop) || HasWantedAbility(troop))
+                    Away = HopsFromAccessible(grid, cameFrom, sources),
+                };
+                recruitOutposts.Add(o);
+                if (IsOutpostWanted(o))
                 {
                     recruitWantedRemembered.Add(kv.Key);
                     recruitWantedGrids.Add(kv.Key);
@@ -552,7 +593,7 @@ namespace Atlas
             var tflags = ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV
                 | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp;
             // New id whenever the column layout changes: ImGui restores saved widths/order by table id.
-            if (!ImGui.BeginTable("##recruits_v2", 7, tflags, new Vector2(0f, fs * 20f)))
+            if (!ImGui.BeginTable("##recruits_v3", 8, tflags, new Vector2(0f, fs * 20f)))
                 return;
             ImGui.TableSetupScrollFreeze(0, 1);
             // "On atlas" leads, so a rare tier (2 Veterans among 10 Regulars) is the first thing seen.
@@ -560,6 +601,9 @@ namespace Atlas
             ImGui.TableSetupColumn(countHeader, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending,
                 ImGui.CalcTextSize(countHeader).X + fs * 1.2f);
             ImGui.TableSetupColumn(this.L("atlas.recruit_col_troop", "Troop"), ImGuiTableColumnFlags.WidthStretch, 3.2f);
+            string awayHeader = this.L("atlas.content_col_away", "Maps away");
+            ImGui.TableSetupColumn(awayHeader, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort,
+                ImGui.CalcTextSize(awayHeader).X + fs * 0.5f);
             ImGui.TableSetupColumn(this.L("atlas.recruit_col_units", "Units"), ImGuiTableColumnFlags.PreferSortDescending, 1f);
             ImGui.TableSetupColumn(this.L("atlas.recruit_col_power", "Power"), ImGuiTableColumnFlags.PreferSortDescending, 0.9f);
             ImGui.TableSetupColumn(this.L("atlas.recruit_col_total", "Total power"),
@@ -571,9 +615,10 @@ namespace Atlas
             var specs = ImGui.TableGetSortSpecs();
             if (specs.SpecsCount > 0)
             {
-                // Internal sort keys keep 0 = troop, 1 = on atlas; the two columns are shown swapped.
+                // Internal sort keys keep 0 = troop, 1 = on atlas (the two columns are shown swapped) and
+                // don't count the unsortable "maps away" column (2).
                 int ci = specs.Specs.ColumnIndex;
-                recruitSortCol = ci == 0 ? 1 : ci == 1 ? 0 : ci;
+                recruitSortCol = ci == 0 ? 1 : ci == 1 ? 0 : ci - 1;
                 recruitSortAsc = specs.Specs.SortDirection == ImGuiSortDirection.Ascending;
                 specs.SpecsDirty = false;
             }
@@ -604,6 +649,7 @@ namespace Atlas
             DrawRecruitWantedBox(g.Tiers);
             ImGui.SameLine();
             bool open = DrawRecruitTreeLabel(g.Name, g.Agg, hasChildren);
+            DrawRecruitMaxAwayCell(g.Tiers);
             DrawRecruitAggCells(g.Agg, nfi);
             if (open)
             {
@@ -629,6 +675,7 @@ namespace Atlas
             ImGui.SameLine();
             bool open = DrawRecruitTreeLabel(RecruitTierName(tr.Troop), tr.Agg, tr.Outposts.Count > 0);
             ImGui.Unindent(indent);
+            DrawRecruitMaxAwayCell(new List<RecruitTier> { tr });
             DrawRecruitAggCells(tr.Agg, nfi);
             if (open)
                 foreach (var o in tr.Outposts)
@@ -680,6 +727,34 @@ namespace Atlas
             if (changed)
                 foreach (var tr in tiers)
                     SetRecruitWanted(tr.Troop, v);
+        }
+
+        // Distance limit of a troop (all its tiers) or one tier: "Any" or the most maps away.
+        private void DrawRecruitMaxAwayCell(List<RecruitTier> tiers)
+        {
+            ImGui.TableNextColumn();
+            int max = -1;
+            bool any = false, mixed = false;
+            foreach (var tr in tiers)
+            {
+                if (tr.Troop == null)
+                    continue;
+                int m = RecruitMaxAwayOf(tr.Troop);
+                mixed |= any && m != max;
+                max = any ? Math.Max(max, m) : m;
+                any = true;
+            }
+            if (!any)
+                return;
+            string format = mixed ? this.L("atlas.recruit_away_mixed", "mixed")
+                : max < 0 ? this.L("atlas.recruit_away_any", "Any") : "%d";
+            ImGui.SetNextItemWidth(-1f);
+            if (ImGui.DragInt("##away", ref max, 0.1f, -1, 999, format))
+                foreach (var tr in tiers)
+                    SetRecruitMaxAway(tr.Troop, max);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(this.L("atlas.recruit_away_tip",
+                    "Mark only outposts at most this many maps away.\nDrag, or Ctrl+click to type: 0 = only those open now, -1 = any distance."));
         }
 
         // In a table ImGui applies the tree indent to the first column only ("On atlas"), so the tree
@@ -789,6 +864,9 @@ namespace Atlas
                 ImGui.SetTooltip(tip);
             }
             ImGui.PopID();
+            ImGui.TableNextColumn();   // dimmed = beyond the troop's limit
+            string away = o.Away >= 0 ? o.Away.ToString(CultureInfo.InvariantCulture) : "—";
+            if (o.Away >= 0 && RecruitAwayOk(o)) ImGui.TextUnformatted(away); else ImGui.TextColored(dim, away);
             ImGui.TableNextColumn();
             if (o.Units >= 0) ImGui.TextUnformatted(o.Units.ToString("#,0", nfi)); else ImGui.TextColored(dim, "—");
             ImGui.TableNextColumn();

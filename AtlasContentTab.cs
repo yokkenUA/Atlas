@@ -113,7 +113,8 @@ namespace Atlas
             string key = findFoundKey + "|" + this.ViewStamp.ToString(CultureInfo.InvariantCulture) + "|"
                 + Settings.DrawLinesToUniqueMaps + Settings.PathToLineageMaps + Settings.PathToArbiterMaps
                 + "|" + string.Join(",", Settings.RecruitWanted ?? new List<string>())
-                + "|" + string.Join(",", Settings.RecruitWantedAbilities ?? new List<string>());
+                + "|" + string.Join(",", Settings.RecruitWantedAbilities ?? new List<string>())
+                + "|" + this.RecruitWantedKey();
             if (key == ctHopsKey)
                 return;
             ctHopsKey = key;

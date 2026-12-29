@@ -52,7 +52,8 @@ GameHelper's plugin list and open the in-game Atlas (World) screen.
   atlas and clicking a row routes to it. In the castle's army window Atlas recommends the best 8
   stacks out of army + reserve (power, front/back roles, ally auras): green = take from reserve,
   red = drop; open outposts that would improve that army lead the outpost table in blue.
-  The troop table can be filtered by tier (Regular / Veteran / Elite). Bugged outposts that are open
+  The troop table can be filtered by tier (Regular / Veteran / Elite). **Maps away** limits, per troop
+  or tier, how far an outpost may be to get marked (0 = only those open now). Bugged outposts that are open
   but have 0 units to hire are left out.
   With allied armies each army gets its own colour, shown on its commander portrait too; untick
   "Recommend army" on an ally's portrait to leave that army alone. Stacks

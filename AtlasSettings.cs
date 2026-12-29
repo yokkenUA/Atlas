@@ -114,6 +114,9 @@ namespace Atlas
         // get a ring on the atlas and are route targets like content-route matches.
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> RecruitWanted = [];
+        // Most maps away an outpost may be to get marked, per troop Id; no entry = any distance.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public Dictionary<string, int> RecruitMaxAway = [];
         // Ticked troop abilities (ConquerorsTroopProperties ids): outposts whose troop has any of them are marked too.
         [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
         public List<string> RecruitWantedAbilities = [];
