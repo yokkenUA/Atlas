@@ -748,7 +748,11 @@ namespace Atlas
                 label += string.Format(CultureInfo.InvariantCulture, "  +{0:0.#}%", o.TeamGain);
                 ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.80f, 1f, 1f));
             }
-            float indent = RecruitTreeIndent(depth) + ImGui.GetFrameHeight();   // past the tick box column
+            // Where a tree label at this depth would start: past the tick box and the arrow, so the
+            // outposts sit visibly under their tier's name.
+            var st = ImGui.GetStyle();
+            float indent = RecruitTreeIndent(depth) + ImGui.GetFrameHeight() + st.ItemSpacing.X
+                + ImGui.GetFontSize() + st.FramePadding.X * 2f;
             ImGui.Indent(indent);
             if (o.Address == IntPtr.Zero)
                 label += "  (" + this.L("atlas.nav_remembered", "remembered") + ")";
