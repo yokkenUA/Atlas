@@ -609,11 +609,10 @@ namespace Atlas
             {
                 if (single)
                     foreach (var o in g.Outposts)
-                        DrawRecruitOutpostRow(o, nfi);
+                        DrawRecruitOutpostRow(o, nfi, 1);
                 else
                     foreach (var tr in g.Tiers)
                         DrawRecruitTierRow(tr, nfi);
-                ImGui.TreePop();
             }
             ImGui.PopID();
         }
@@ -624,16 +623,16 @@ namespace Atlas
             DrawRecruitCountCell(tr.Agg);
             ImGui.TableNextColumn();
             ImGui.PushID("t:" + (tr.Troop?.Id ?? "?"));
+            float indent = RecruitTreeIndent(1);
+            ImGui.Indent(indent);
             DrawRecruitWantedBox(new List<RecruitTier> { tr });
             ImGui.SameLine();
             bool open = DrawRecruitTreeLabel(RecruitTierName(tr.Troop), tr.Agg, tr.Outposts.Count > 0);
+            ImGui.Unindent(indent);
             DrawRecruitAggCells(tr.Agg, nfi);
             if (open)
-            {
                 foreach (var o in tr.Outposts)
-                    DrawRecruitOutpostRow(o, nfi);
-                ImGui.TreePop();
-            }
+                    DrawRecruitOutpostRow(o, nfi, 2);
             ImGui.PopID();
         }
 
@@ -669,14 +668,18 @@ namespace Atlas
                     SetRecruitWanted(tr.Troop, v);
         }
 
+        // In a table ImGui applies the tree indent to the first column only ("On atlas"), so the tree
+        // never pushes and each row indents its Troop cell by its depth itself.
+        private static float RecruitTreeIndent(int depth) => depth * ImGui.GetStyle().IndentSpacing;
+
         // Tree label of a group/tier row; blue with the gain when an open outpost improves the army.
         private bool DrawRecruitTreeLabel(string name, RecruitAgg agg, bool hasChildren)
         {
             bool fits = agg.Gain > 0;
             string label = fits ? name + string.Format(CultureInfo.InvariantCulture, "  +{0:0.#}%", agg.Gain) : name;
-            var flags = ImGuiTreeNodeFlags.SpanAvailWidth;
+            var flags = ImGuiTreeNodeFlags.SpanAvailWidth | ImGuiTreeNodeFlags.NoTreePushOnOpen;
             if (!hasChildren)
-                flags |= ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.NoTreePushOnOpen;
+                flags |= ImGuiTreeNodeFlags.Leaf;
             if (fits)
                 ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.80f, 1f, 1f));
             else if (agg.Count == 0)
@@ -729,7 +732,7 @@ namespace Atlas
         }
 
         // One outpost under its tier: click = route to it (click again = off).
-        private void DrawRecruitOutpostRow(RecruitOutpost o, NumberFormatInfo nfi)
+        private void DrawRecruitOutpostRow(RecruitOutpost o, NumberFormatInfo nfi, int depth)
         {
             var dim = new Vector4(0.6f, 0.6f, 0.62f, 1f);
             bool sel = recruitSelected is { } s && s.Equals(o.Grid);
@@ -745,7 +748,8 @@ namespace Atlas
                 label += string.Format(CultureInfo.InvariantCulture, "  +{0:0.#}%", o.TeamGain);
                 ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.45f, 0.80f, 1f, 1f));
             }
-            ImGui.Indent(ImGui.GetFrameHeight());
+            float indent = RecruitTreeIndent(depth) + ImGui.GetFrameHeight();   // past the tick box column
+            ImGui.Indent(indent);
             if (o.Address == IntPtr.Zero)
                 label += "  (" + this.L("atlas.nav_remembered", "remembered") + ")";
             if (ImGui.Selectable(label, sel, ImGuiSelectableFlags.SpanAllColumns))
@@ -754,7 +758,7 @@ namespace Atlas
                 if (!sel && o.Address == IntPtr.Zero)
                     this.PanTo(o.Grid, RecruitTroopName(o.Troop));   // unloaded: bring it on screen first
             }
-            ImGui.Unindent(ImGui.GetFrameHeight());
+            ImGui.Unindent(indent);
             if (fits)
                 ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
