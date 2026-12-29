@@ -317,6 +317,7 @@
   "atlas.team_show": "Recomendar o melhor exército na janela do exército",
   "atlas.team_hint": "Escolhe as 8 melhores pilhas entre exército + reserva por poder, funções de frente/retaguarda e efeitos aliados (auras). Verde = tirar da reserva, vermelho = remover do exército. Postos abertos que o melhorariam aparecem no topo da tabela abaixo em azul.",
   "atlas.team_take": "Tirar da reserva",
+  "atlas.team_ally_recommend": "Recomendar exército",
   "atlas.team_yours": "Seu exército",
   "atlas.team_ally": "Exército aliado",
   "atlas.team_scroll_up": "rolar para cima",

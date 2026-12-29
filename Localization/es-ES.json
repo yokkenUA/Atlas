@@ -317,6 +317,7 @@
   "atlas.team_show": "Recomendar el mejor ejército en la ventana del ejército",
   "atlas.team_hint": "Elige las 8 mejores pilas entre ejército + reserva según el poder, los roles delantero/trasero y los efectos aliados (auras). Verde = tomar de la reserva, rojo = quitar del ejército. Los puestos abiertos que lo mejorarían encabezan la tabla de abajo en azul.",
   "atlas.team_take": "Tomar de la reserva",
+  "atlas.team_ally_recommend": "Recomendar ejército",
   "atlas.team_yours": "Tu ejército",
   "atlas.team_ally": "Ejército aliado",
   "atlas.team_scroll_up": "desplazar arriba",

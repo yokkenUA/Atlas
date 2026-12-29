@@ -94,6 +94,9 @@ namespace Atlas
         public bool ConquerorsShowWindow = false;
         // Army window: recommend the best 8 stacks out of army + reserve (cards marked take/drop).
         public bool ConquerorsTeam = true;
+        // Allied armies (by header name) with "Recommend army" unticked: no advice for them.
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> TeamAllyNoRecommend = [];
         // Atlas attack window: counter-pick the army against the shown enemy (notice + army window marks).
         public bool ConquerorsCounterPick = true;
         // Army power at the last atlas battle entries, per league (newest last, at most 5). New battlefields

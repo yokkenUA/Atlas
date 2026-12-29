@@ -317,6 +317,7 @@
   "atlas.team_show": "在军队窗口中推荐最佳军队",
   "atlas.team_hint": "根据战力、前排/后排定位和友方效果（光环），从军队 + 预备队中挑选最佳的 8 组部队。绿色 = 从预备队调入，红色 = 从军队移出。能提升军队的开放前哨以蓝色排在下方表格前列。",
   "atlas.team_take": "从预备队调入",
+  "atlas.team_ally_recommend": "推荐军队",
   "atlas.team_yours": "你的军队",
   "atlas.team_ally": "盟军",
   "atlas.team_scroll_up": "向上滚动",

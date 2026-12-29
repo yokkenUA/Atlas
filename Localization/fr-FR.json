@@ -317,6 +317,7 @@
   "atlas.team_show": "Recommander la meilleure armée dans la fenêtre d'armée",
   "atlas.team_hint": "Choisit les 8 meilleures piles parmi l'armée + la réserve selon la puissance, les rôles avant/arrière et les effets alliés (auras). Vert = prendre dans la réserve, rouge = retirer de l'armée. Les avant-postes ouverts qui l'amélioreraient apparaissent en bleu en tête du tableau ci-dessous.",
   "atlas.team_take": "Prendre dans la réserve",
+  "atlas.team_ally_recommend": "Recommander l'armée",
   "atlas.team_yours": "Ton armée",
   "atlas.team_ally": "Armée alliée",
   "atlas.team_scroll_up": "défiler vers le haut",

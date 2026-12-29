@@ -317,6 +317,7 @@
   "atlas.team_show": "Beste Armee im Armee-Fenster empfehlen",
   "atlas.team_hint": "Wählt die besten 8 Stapel aus Armee + Reserve nach Stärke, Vorder-/Hinterreihen-Rollen und Verbündeten-Effekten (Auren). Grün = aus der Reserve nehmen, rot = aus der Armee entfernen. Offene Posten, die sie verbessern würden, stehen blau oben in der Tabelle unten.",
   "atlas.team_take": "Aus der Reserve nehmen",
+  "atlas.team_ally_recommend": "Armee empfehlen",
   "atlas.team_yours": "Deine Armee",
   "atlas.team_ally": "Verbündete Armee",
   "atlas.team_scroll_up": "nach oben scrollen",

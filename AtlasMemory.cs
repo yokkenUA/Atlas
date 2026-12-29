@@ -148,37 +148,93 @@ namespace Atlas
 
         // The atlas is shared by every character of an account within one league, so memory is kept
         // per league. The league name is the third line of the zone info panel (top right, under the
-        // zone name): GameUi -> [6][2][0][3], e.g. "Conquerors of Wraeclast League". Live 2026-12-26.
-        private static readonly int[] ZoneInfoPanelPath = { 6, 2, 0 };
+        // zone name): GameUi -> [i][2][0][3], e.g. "Conquerors of Wraeclast League". The GameUi index
+        // moves between builds ([6] on 2026-12-26, [5] on 2026-12-29), so the panel is found by shape
+        // (zone [0], league [3], realm [5] texts) and the index cached.
         private const int ZoneInfoLeagueIndex = 3;
+        private static int zoneInfoIndex = -1;
 
-        private static string ReadLeagueName()
+        // League of the logged-in character as the game stores it: a std::wstring in the ServerData
+        // object ("Conquerors of Wraeclast"; live 1.0.1, 2026-12-29: the only wstring of that length in
+        // ServerData). Memory files keep the zone panel's name ("<league> League", MapOverlayLeague
+        // "{0} League"), so " League" is appended. The zone panel stays as a fallback.
+        private const int ServerDataLeagueOffset = 0x22E0;
+
+        private static string ReadLeagueName() => ReadServerLeagueName() ?? ReadUiLeagueName();
+
+        private static string ReadServerLeagueName()
         {
             try
             {
-                var addr = Core.States.InGameStateObject.GameUi.Address;
-                if (addr == IntPtr.Zero)
+                var sd = Core.States.InGameStateObject?.CurrentAreaInstance?.ServerDataObject?.Address ?? IntPtr.Zero;
+                if (sd == IntPtr.Zero)
                     return null;
-                foreach (var idx in ZoneInfoPanelPath)
-                {
-                    addr = Read<UiElement>(addr).GetChildAddress(idx);
-                    if (addr == IntPtr.Zero)
-                        return null;
-                }
-
-                var panel = Read<UiElement>(addr);
-                if (panel.Length < 6)
+                var name = ReadGameWString(IntPtr.Add(sd, ServerDataLeagueOffset));
+                if (string.IsNullOrWhiteSpace(name) || name.Length < 2 || name.Length > 64
+                    || name.Any(char.IsControl) || !name.Any(char.IsLetter))
                     return null;
-                var zone = ReadGameWString(IntPtr.Add(panel.GetChildAddress(0), TextElementTextOffset));
-                var league = ReadGameWString(IntPtr.Add(panel.GetChildAddress(ZoneInfoLeagueIndex), TextElementTextOffset));
-                if (string.IsNullOrWhiteSpace(zone) || string.IsNullOrWhiteSpace(league) || league.Length > 80)
-                    return null;
-                return league.Trim();
+                name = name.Trim();
+                return name.EndsWith(" League", StringComparison.Ordinal) ? name : name + " League";
             }
             catch (Exception)
             {
                 return null;
             }
+        }
+
+        private static string ReadUiLeagueName()
+        {
+            try
+            {
+                var gameUi = Core.States.InGameStateObject.GameUi.Address;
+                if (gameUi == IntPtr.Zero)
+                    return null;
+                var root = Read<UiElement>(gameUi);
+                if (root.Length < 1 || root.Length > 1000)
+                    return null;
+                if (zoneInfoIndex >= 0 && zoneInfoIndex < root.Length
+                    && ZoneInfoLeague(root.GetChildAddress(zoneInfoIndex)) is { } cached)
+                    return cached;
+                for (int i = 0; i < root.Length && i < 64; i++)
+                    if (ZoneInfoLeague(root.GetChildAddress(i)) is { } league)
+                    {
+                        zoneInfoIndex = i;
+                        return league;
+                    }
+                return null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // League line of a GameUi child shaped like the zone info panel ([2][0] = zone, ..., league,
+        // ..., realm), or null.
+        private static string ZoneInfoLeague(IntPtr child)
+        {
+            if (child == IntPtr.Zero)
+                return null;
+            var c = Read<UiElement>(child);
+            if (c.Length < 3 || c.Length > 16)
+                return null;
+            var a = Read<UiElement>(c.GetChildAddress(2));
+            if (a.Length < 1 || a.Length > 16)
+                return null;
+            var addr = a.GetChildAddress(0);
+            if (addr == IntPtr.Zero)
+                return null;
+            var panel = Read<UiElement>(addr);
+            if (panel.Length < 6 || panel.Length > 16)
+                return null;
+            string Text(int k) => ReadGameWString(IntPtr.Add(panel.GetChildAddress(k), TextElementTextOffset));
+            var zone = Text(0);
+            var league = Text(ZoneInfoLeagueIndex);
+            var realm = Text(5);
+            if (string.IsNullOrWhiteSpace(zone) || string.IsNullOrWhiteSpace(league) || string.IsNullOrWhiteSpace(realm)
+                || league.Length > 80 || zone.Length > 80 || realm.Length > 80)
+                return null;
+            return league.Trim();
         }
 
         private static string ReadCharacterName()
@@ -214,10 +270,13 @@ namespace Atlas
                 var path = MemoryPath(name);
                 if (!File.Exists(path))
                 {
-                    // First run with per-league memory: start from this character's old file, if any.
+                    // Not saved under this name yet: the zone panel's (localized) league name, then
+                    // this character's old per-character file.
+                    var ui = ReadUiLeagueName();
                     var ch = ReadCharacterName();
-                    path = ch == null ? null : MemoryPath(ch);
-                    if (path == null || !File.Exists(path))
+                    path = ui != null && ui != name && File.Exists(MemoryPath(ui)) ? MemoryPath(ui)
+                        : ch != null && File.Exists(MemoryPath(ch)) ? MemoryPath(ch) : null;
+                    if (path == null)
                         return;
                     memDirty = true;   // write it out under the league name (no fact changed)
                 }

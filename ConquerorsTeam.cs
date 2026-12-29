@@ -501,7 +501,8 @@ namespace Atlas
                 .Select(o => (o.Troop, o.Units))
                 .Distinct()
                 .ToList();
-            string sig = teamPoolSig + "|" + string.Join(",", offers.Select(o => o.Troop.Row + ":" + o.Units).OrderBy(s => s, StringComparer.Ordinal));
+            var allyOn = teamAllyNames.Select(TeamAllyRecommended).ToArray();
+            string sig = teamPoolSig + "|" + string.Join("", allyOn.Select(b => b ? "1" : "0")) + "|" + string.Join(",", offers.Select(o => o.Troop.Row + ":" + o.Units).OrderBy(s => s, StringComparer.Ordinal));
             if (sig == teamJobSig)
                 return;
             teamJobSig = sig;
@@ -525,6 +526,11 @@ namespace Atlas
                     int start = armyCount;
                     for (int k = 0; k < allyCounts.Length; k++)
                     {
+                        if (k < allyOn.Length && !allyOn[k])
+                        {
+                            start += allyCounts[k];   // "Recommend army" off: no advice, takes nothing
+                            continue;
+                        }
                         ra[k] = BuildAllyTeam(pool, taken, start, allyCounts[k], ct);
                         if (ct.IsCancellationRequested)
                             return;
@@ -707,7 +713,11 @@ namespace Atlas
                 if (CounterPickOn && EncounterActive() != null)
                     EncounterEnsureCounter();
                 if (teamWindowVisible)
+                {
                     DrawTeamMarks();
+                    if (Settings.ConquerorsTeam)
+                        DrawTeamAllyToggles();
+                }
             }
             catch (Exception ex)
             {
@@ -748,7 +758,7 @@ namespace Atlas
             var mainMembers = useCp ? cpRes.Marks : r.Members;
             frameBaseCache.Clear();
             parentOffsetCache.Clear();
-            var fg = ImGui.GetForegroundDrawList();
+            var fg = ImGui.GetBackgroundDrawList();   // under ImGui windows (GH settings, our toggles)
             // Target army per card: 1 = yours, 2 + k = allied army k, 0 = reserve.
             var target = new int[cards.Count];
             foreach (int i in mainMembers) if (i >= 0 && i < target.Length) target[i] = 1;
@@ -756,16 +766,13 @@ namespace Atlas
                 if (ra[k] != null)
                     foreach (int i in ra[k].Members) if (i >= 0 && i < target.Length && target[i] == 0) target[i] = 2 + k;
             bool clip = TeamElementRect(teamReserveView, out var vPos, out var vSize);
-            var nfi = new NumberFormatInfo { NumberGroupSeparator = " " };
             int armies = 2 + teamAllyNames.Length;
             var takeNo = new int[armies];
-            var dropNo = new int[armies];
-            var takeText = Enumerable.Range(0, armies).Select(_ => new List<string>()).ToArray();
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i];
                 int tgt = target[i];
-                // Allied recommendation not ready: leave that army's cards unmarked.
+                // Allied recommendation not ready / turned off: leave that army's cards unmarked.
                 if (c.Army >= 2 && tgt != 1 && (c.Army - 2 >= allies || ra[c.Army - 2] == null))
                     continue;   // (a card moving from an allied army into yours is still marked)
                 if (c.Army >= armies || tgt >= armies)
@@ -774,21 +781,14 @@ namespace Atlas
                     continue;   // card already where it belongs: no mark
                 bool take = tgt != 0;
                 int no = take ? ++takeNo[tgt] : 0;
-                if (!take)
-                    dropNo[c.Army]++;
-                string where = string.Empty;
-                bool visible = TeamElementRect(c.Address, out var pos, out var size);
-                if (visible && c.Army == 0 && clip)
+                if (!TeamElementRect(c.Address, out var pos, out var size))
+                    continue;
+                if (c.Army == 0 && clip)
                 {
                     float cy = pos.Y + size.Y * 0.5f;
-                    if (cy < vPos.Y) { visible = false; where = " (" + this.L("atlas.team_scroll_up", "scroll up") + ")"; }
-                    else if (cy > vPos.Y + vSize.Y) { visible = false; where = " (" + this.L("atlas.team_scroll_down", "scroll down") + ")"; }
+                    if (cy < vPos.Y || cy > vPos.Y + vSize.Y)
+                        continue;   // scrolled out of the reserve list
                 }
-                if (take)
-                    takeText[tgt].Add(no.ToString(CultureInfo.InvariantCulture) + ". " + RecruitTroopName(c.T) + " ×"
-                        + c.Count.ToString("#,0", nfi) + where);
-                if (!visible)
-                    continue;
                 var col = !take ? TeamDropColor : TeamArmyColor(tgt);
                 fg.AddRect(pos, pos + size, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.8f)), 3f, ImDrawFlags.None, 5f);
                 fg.AddRect(pos, pos + size, ImGui.GetColorU32(col), 3f, ImDrawFlags.None, 3f);
@@ -804,63 +804,10 @@ namespace Atlas
                 }
             }
 
-            // Summary under the army panel(s): power and team value now -> recommended, and what to take.
-            if (!TeamElementRect(teamArmyPanel, out var ap, out var asz))
-                return;
-            var lines = new List<(string Text, uint Color)>();
-            bool allBest = true;
-            void Section(string header, ConqTeamResult res, int army, Vector4 takeCol)
-            {
-                if (header != null)
-                    lines.Add((header, ImGui.GetColorU32(takeCol)));
-                if (takeNo[army] == 0 && dropNo[army] == 0)
-                {
-                    lines.Add((this.L("atlas.team_best", "Army is already the best composition"), 0xFFFFFFFFu));
-                    return;
-                }
-                allBest = false;
-                double pct = res.CurrentValue > 0 ? (res.Value / res.CurrentValue - 1.0) * 100.0 : 0;
-                string powerLine = string.Format(CultureInfo.InvariantCulture, "{0}: {1} -> {2}",
-                    this.L("atlas.team_power", "Power"), res.CurrentPower.ToString("#,0", nfi), res.Power.ToString("#,0", nfi));
-                if (res.CurrentValue > 0)   // an empty army has no strength to compare with
-                    powerLine += string.Format(CultureInfo.InvariantCulture, "   {0}: {1:+0;-0;0}%", this.L("atlas.team_value", "Team strength"), pct);
-                lines.Add((powerLine, 0xFFFFFFFFu));
-                if (takeText[army].Count > 0)
-                    lines.Add((this.L("atlas.team_take", "Take from reserve") + ": " + string.Join(", ", takeText[army]), ImGui.GetColorU32(takeCol)));
-            }
-            if (useCp)
-            {
-                string zone = enc.Zone;
-                if (allies > 0)
-                    lines.Add((this.L("atlas.team_yours", "Your army"), ImGui.GetColorU32(TeamTakeColor)));
-                if (takeNo[1] == 0 && dropNo[1] == 0)
-                    lines.Add((this.LF("atlas.cp_army_fits", "Army already fits {0}", zone), ImGui.GetColorU32(TeamTakeColor)));
-                else
-                {
-                    allBest = false;
-                    lines.Add((this.LF("atlas.cp_army_header", "Counter-pick for {0}: power {1} → {2} (Required {3})",
-                        zone, cpRes.CurrentPower.ToString("#,0", nfi), cpRes.Power.ToString("#,0", nfi), enc.Required.ToString("#,0", nfi)), 0xFFFFFFFFu));
-                    if (takeText[1].Count > 0)
-                        lines.Add((this.L("atlas.team_take", "Take from reserve") + ": " + string.Join(", ", takeText[1]), ImGui.GetColorU32(TeamTakeColor)));
-                }
-            }
-            else
-            {
-                if (cpRes != null && !cpRes.Found && cpPrep)
-                {
-                    allBest = false;
-                    lines.Add((this.LF("atlas.cp_army_none", "No winning composition for {0}", enc.Zone), ImGui.GetColorU32(TeamDropColor)));
-                }
-                Section(allies > 0 ? this.L("atlas.team_yours", "Your army") : null, r, 1, TeamTakeColor);
-            }
-            for (int k = 0; k < allies; k++)
-                if (ra[k] != null)
-                    Section(teamAllyNames[k], ra[k], 2 + k, TeamArmyColor(2 + k));
-
-            // Army colour over the commander portraits (your castle picture, each ally's portrait), so the
-            // mark colours read without the summary. Yours: panel[0] = [picture+Visit, cards]; picture =
-            // panel[0] left part above the Visit button. Ally k: block[0] = portrait column, [0][1] = its
-            // three small slots below the portrait.
+            // Army colour over the commander portraits (your castle picture, each recommended ally's
+            // portrait), so the mark colours read without a legend. Yours: panel[0] = [picture+Visit,
+            // cards]; picture = panel[0] left part above the Visit button. Ally k: block[0] = portrait
+            // column, [0][1] = its three small slots below the portrait.
             if (allies > 0)
             {
                 void Fill(Vector2 a, Vector2 b, Vector4 col)
@@ -875,29 +822,59 @@ namespace Atlas
                     && TeamElementRect(ConqWalk(own, 0, 0), out var vp, out _))
                     Fill(op + new Vector2(6f, 6f), new Vector2(cp.X - 6f, vp.Y - 8f), TeamTakeColor);
                 for (int k = 0; k < allies && k < teamAllyBlocks.Length; k++)
-                {
-                    var col0 = ConqWalk(teamAllyBlocks[k], 0);
-                    if (TeamElementRect(col0, out var pp, out var ps) && TeamElementRect(ConqWalk(col0, 1), out var sp, out _))
-                        Fill(pp + new Vector2(6f, 6f), new Vector2(pp.X + ps.X - 6f, sp.Y - 8f), TeamArmyColor(2 + k));
-                }
+                    if (ra[k] != null && TeamAllyPortraitRect(k, out var a0, out var a1))
+                        Fill(a0, a1, TeamArmyColor(2 + k));
             }
+        }
 
-            float lh = ImGui.GetTextLineHeightWithSpacing();
-            float w = 0;
-            foreach (var l in lines)
-                w = MathF.Max(w, ImGui.CalcTextSize(l.Text).X);
-            var boxSize = new Vector2(w, lh * lines.Count - (lh - ImGui.GetTextLineHeight()));
-            var tp = new Vector2(ap.X + 6f, ap.Y + asz.Y + 6f);
-            // With several allied armies the panel reaches the bottom of the screen: put the summary
-            // into the bottom of the reserve list (its empty part) instead.
-            if (tp.Y + boxSize.Y + 4f > ImGui.GetIO().DisplaySize.Y && clip)
-                tp = new Vector2(vPos.X + 14f, vPos.Y + vSize.Y - boxSize.Y - 10f);
-            var box1 = tp + boxSize;
-            fg.AddRectFilled(tp - new Vector2(8f, 4f), box1 + new Vector2(8f, 4f), ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.06f, 0.92f)), 5f);
-            fg.AddRect(tp - new Vector2(8f, 4f), box1 + new Vector2(8f, 4f),
-                ImGui.GetColorU32(allBest ? TeamTakeColor : new Vector4(1f, 0.8f, 0.3f, 1f)), 5f);
-            for (int k = 0; k < lines.Count; k++)
-                fg.AddText(tp + new Vector2(0f, lh * k), lines[k].Color, lines[k].Text);
+        // Ally k portrait area (inset): block[0] = portrait column, [0][1] = the small slots below it.
+        private bool TeamAllyPortraitRect(int k, out Vector2 min, out Vector2 max)
+        {
+            min = max = default;
+            if (k < 0 || k >= teamAllyBlocks.Length)
+                return false;
+            var col0 = ConqWalk(teamAllyBlocks[k], 0);
+            if (!TeamElementRect(col0, out var pp, out var ps) || !TeamElementRect(ConqWalk(col0, 1), out var sp, out _))
+                return false;
+            min = pp + new Vector2(6f, 6f);
+            max = new Vector2(pp.X + ps.X - 6f, sp.Y - 8f);
+            return max.X - min.X >= 20f && max.Y - min.Y >= 20f;
+        }
+
+        private bool TeamAllyRecommended(string name) =>
+            name == null || !Settings.TeamAllyNoRecommend.Contains(name);
+
+        // "Recommend army" checkbox on each allied commander portrait (per ally name, saved).
+        private void DrawTeamAllyToggles()
+        {
+            var names = teamAllyNames;
+            for (int k = 0; k < names.Length && k < teamAllyBlocks.Length; k++)
+            {
+                if (!TeamAllyPortraitRect(k, out var a0, out _))
+                    continue;
+                ImGui.SetNextWindowPos(a0 + new Vector2(6f, 6f), ImGuiCond.Always);
+                ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(6f, 4f));
+                ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 4f);
+                ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
+                ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.05f, 0.05f, 0.06f, 0.85f));
+                const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
+                    | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.AlwaysAutoResize;
+                bool vis = ImGui.Begin("##teamAlly" + k.ToString(CultureInfo.InvariantCulture), flags);
+                ImGui.PopStyleColor();
+                ImGui.PopStyleVar(3);
+                if (vis)
+                {
+                    bool on = TeamAllyRecommended(names[k]);
+                    if (ImGui.Checkbox(this.L("atlas.team_ally_recommend", "Recommend army"), ref on))
+                    {
+                        Settings.TeamAllyNoRecommend.Remove(names[k]);
+                        if (!on)
+                            Settings.TeamAllyNoRecommend.Add(names[k]);
+                    }
+                    this.SideCapture(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+                }
+                ImGui.End();
+            }
         }
 
         // Recruit table support: gain of an open outpost's offer for the recommended team (null = none/unknown).

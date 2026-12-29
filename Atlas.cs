@@ -298,6 +298,8 @@ namespace Atlas
         // (== the grid of the chunk node the button snapped to) and the 16x16 chunk they chart
         // (grid >> 4). Refreshed with nodeCache; empty while both ship toggles are off.
         private readonly List<(IntPtr Address, int GridX, int GridY, int ChunkX, int ChunkY)> shipCache = new();
+        // Ship buttons by address, for the far-node skip of the incremental refresh (reused, not re-read).
+        private readonly Dictionary<IntPtr, (IntPtr Address, int GridX, int GridY, int ChunkX, int ChunkY)> shipByAddr = new();
         // Fog-ship icons drawn THIS frame (chunk + screen rect), so the leyline hover can
         // hit-test them. Rebuilt every frame by DrawFogShips; cleared when the pass is off.
         private readonly List<((int X, int Y) Chunk, Vector2 Center, float Half)> fogShipIcons = new();
@@ -1801,6 +1803,7 @@ namespace Atlas
                 perfNodesReread = nodeCache.Count;
                 nodeEntries.Clear();
                 nodeByAddr.Clear();
+                shipByAddr.Clear();
             }
             else
                 this.RefreshNodeCacheSelf(atlasUi, atlasCount);
@@ -1976,6 +1979,7 @@ namespace Atlas
             perfNodesReread = nodeCache.Count;
             nodeEntries.Clear();   // the incremental cache is stale once the full path ran
             nodeByAddr.Clear();
+            shipByAddr.Clear();
         }
 
         // Full read of one atlas node (every pointer chase): map id/info, state, biome, grid, the
@@ -2142,6 +2146,9 @@ namespace Atlas
                     far.Data.ChildIndex = i;
                     far.Seen = nodeCycle;
                     nodeCache.Add(far.Data);
+                    // A skipped ship button stays in the ship list (else it shows only every 8th refresh).
+                    if (wantShips && shipByAddr.TryGetValue(addr, out var ship))
+                        shipCache.Add(ship);
                     continue;
                 }
 
@@ -2158,8 +2165,16 @@ namespace Atlas
                     int bx = (int)BlockU32(RegionButtonGridOffset);
                     int by = (int)BlockU32(RegionButtonGridOffset + 4);
                     if (bx is >= -0x80000 and <= 0x80000 && by is >= -0x80000 and <= 0x80000)
-                        shipCache.Add((addr, bx, by, bx >> 4, by >> 4));
+                    {
+                        var ship = (addr, bx, by, bx >> 4, by >> 4);
+                        shipCache.Add(ship);
+                        shipByAddr[addr] = ship;
+                    }
+                    else
+                        shipByAddr.Remove(addr);
                 }
+                else
+                    shipByAddr.Remove(addr);
 
                 // "You are here" marker: same test as the full path (see RefreshNodeCacheSelf).
                 uint f = BlockU32(NodeFlagsOffset);
@@ -2220,7 +2235,10 @@ namespace Atlas
             foreach (var k in nodeEntriesStale)
             {
                 if (nodeByAddr.TryGetValue(k.Item1, out var e) && e == nodeEntries[k])
+                {
                     nodeByAddr.Remove(k.Item1);
+                    shipByAddr.Remove(k.Item1);
+                }
                 nodeEntries.Remove(k);
             }
 
@@ -2236,6 +2254,7 @@ namespace Atlas
             nodeCache.Clear();
             nodeEntries.Clear();
             nodeByAddr.Clear();
+            shipByAddr.Clear();
             nodeCacheHash = 0;   // derived views rebuild after the next read even if the data matches
         }
 

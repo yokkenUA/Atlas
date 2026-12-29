@@ -317,6 +317,7 @@
   "atlas.team_show": "軍隊ウィンドウに最適な編成を表示",
   "atlas.team_hint": "戦力、前衛／後衛の役割、味方効果（オーラ）をもとに、軍隊 + 予備から最適な8スタックを選びます。緑 = 予備から加える、赤 = 軍隊から外す。編成を強化できる雇用可能な拠点は、下の表の先頭に青で表示されます。",
   "atlas.team_take": "予備から加える",
+  "atlas.team_ally_recommend": "軍の推奨",
   "atlas.team_yours": "あなたの軍",
   "atlas.team_ally": "同盟軍",
   "atlas.team_scroll_up": "上へスクロール",

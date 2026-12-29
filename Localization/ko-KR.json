@@ -317,6 +317,7 @@
   "atlas.team_show": "군대 창에 최적의 군대 추천",
   "atlas.team_hint": "전투력, 전열/후열 역할, 아군 효과(오라)를 기준으로 군대 + 예비 병력에서 최적의 8개 스택을 고릅니다. 초록 = 예비에서 투입, 빨강 = 군대에서 제외. 편성을 개선할 수 있는 고용 가능한 전초기지는 아래 표 맨 위에 파란색으로 표시됩니다.",
   "atlas.team_take": "예비에서 투입",
+  "atlas.team_ally_recommend": "군대 추천",
   "atlas.team_yours": "내 군대",
   "atlas.team_ally": "동맹 군대",
   "atlas.team_scroll_up": "위로 스크롤",
