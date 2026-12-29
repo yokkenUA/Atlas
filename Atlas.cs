@@ -3363,6 +3363,8 @@ namespace Atlas
             ("id:MapUniqueReactor_02",          TargetOrange, false, 25),  // Ancient Gateway
             ("id:MapUniqueReactor_03",          TargetOrange, false, 25),  // Eastern Gateway
             ("id:MapUniqueReactor_04",          TargetOrange, false, 25),  // Site of the Chosen
+            ("id:MapUberBoss_IronCitadel_Quest", TargetOrange, false, 25),  // Western Enigma Chamber
+            ("id:MapUberBoss_StoneCitadel_Quest", TargetOrange, false, 25), // Eastern Enigma Chamber
             // Merchant maps: several id-variants share one display name → match by name.
             ("name:Merchant's Campsite",        TargetOrange, false, 25),  // Merchant01/02 variants
             ("id:MapUniqueMerchant01_Oasis",    TargetOrange, false, 25),  // Jado's Campsite
