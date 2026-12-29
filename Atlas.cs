@@ -2083,7 +2083,7 @@ namespace Atlas
         }
 
         private const int NodeBlockStart = 0x10;
-        private const int NodeBlockEnd = 0x3B8;          // covers up to the raw badge vector end (+0x3B0; 1.0.1)
+        private const int NodeBlockEnd = BadgeVecEndOffset + 8;
         private const int InlineAOffset = 0x10;          // *(node+0x10) == node+0x28 on the inline layout
         private const int InlineBPtrOffset = 0x48;       // *(A+0x20) == *(node+0x48) == node+0x60
         private const int InlineA = 0x28;
@@ -3278,21 +3278,11 @@ namespace Atlas
             }
         }
 
-        // Special map-state contents that have a VisualIdentity icon but NO EndgameMapContent row, so
-        // they are absent from mapcontent.json (which is generated row+100). Their badge+0x188 low16 is
-        // a Stats.dat row id (NOT row+100) and DRIFTS by ±1 across game patches — so every observed id
-        // is mapped. See docs/re-findings-atlas.md §2.10.6.
-        //   Grand Mirror = DeliriumGigaMirror, badge id = stat `map_delirium_has_giga_mirror`
-        //   (24918 in the 2026-06-10 dump, 24919 live). The durable fix is to resolve that stat name to
-        //   its current row id at dump time and emit it into mapcontent.json; this runtime seed makes it
-        //   resolve on the current client without a json rebuild. Icon = icons/AtlasIconContentGigaMirror.png
-        //   (deployed by the csproj icon-copy step); falls back to a text chip if the PNG is missing.
+        // Grand Mirror uses a runtime stat ID. Old IDs can identify unrelated stats after a patch.
         private static void SeedSpecialBadges()
         {
             const string grandMirror = "Grand Mirror";
-            // 1.0: map_delirium_has_giga_mirror = Stats row 24713 -> key 24714.
-            foreach (var id in new uint[] { 24713u, 24714u })
-                BadgeContentNames[id] = grandMirror;
+            BadgeContentNames[(uint)GameHelper.RemoteEnums.GameStats.map_delirium_has_giga_mirror] = grandMirror;
             NameToIcon[grandMirror] = "AtlasIconContentGigaMirror";
             NameToDesc[grandMirror] = "Contains a reflection of the Map Boss. When the bosses are " +
                 "defeated Delirium fog spreads to nearby Maps.";
@@ -3382,6 +3372,8 @@ namespace Atlas
             ("id:MapUniqueReactor_02",          TargetOrange, false, 25),  // Ancient Gateway
             ("id:MapUniqueReactor_03",          TargetOrange, false, 25),  // Eastern Gateway
             ("id:MapUniqueReactor_04",          TargetOrange, false, 25),  // Site of the Chosen
+            ("id:MapUberBoss_IronCitadel_Quest", TargetOrange, false, 25),  // Western Enigma Chamber
+            ("id:MapUberBoss_StoneCitadel_Quest", TargetOrange, false, 25), // Eastern Enigma Chamber
             // Merchant maps: several id-variants share one display name → match by name.
             ("name:Merchant's Campsite",        TargetOrange, false, 25),  // Merchant01/02 variants
             ("id:MapUniqueMerchant01_Oasis",    TargetOrange, false, 25),  // Jado's Campsite

@@ -53,7 +53,6 @@ namespace Atlas
         public bool SiegeVisible;
         public int SiegeSlot = -1;               // row * cols + col reserved for the siege weapon (battle+0x290..0x292), -1 none
         public string Sig;                       // enemy + cols + sorted roster; unchanged by placement
-        public string Fail;                      // last reason the read failed (debug)
     }
 
     public sealed partial class Atlas
@@ -142,9 +141,9 @@ namespace Atlas
 
         private sealed class ConqFile
         {
-            public int Version;
-            public ConqTroop[] Troops = Array.Empty<ConqTroop>();
-            public ConqRecruitRow[] Recruits = Array.Empty<ConqRecruitRow>();
+            public int Version { get; init; }
+            public ConqTroop[] Troops { get; init; } = Array.Empty<ConqTroop>();
+            public ConqRecruitRow[] Recruits { get; init; } = Array.Empty<ConqRecruitRow>();
         }
 
         private void ConqWarnOnce(string key, string message)

@@ -31,9 +31,9 @@ namespace Atlas
         private static readonly Vector4 RecruitPickedColor = new(1f, 0.55f, 0.1f, 1f);
         private sealed class ConqRecruitRow
         {
-            public int Row;
-            public int Troop;      // ConquerorsTroopTypes row
-            public int Cost;       // gold per unit
+            public int Row { get; init; }
+            public int Troop { get; init; }      // ConquerorsTroopTypes row
+            public int Cost { get; init; }       // gold per unit
         }
 
         private sealed class RecruitOutpost
