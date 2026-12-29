@@ -650,7 +650,15 @@ namespace Atlas
             bool v = n > 0 && on == n;
             bool mixed = on > 0 && on < n;
             ImGui.BeginDisabled(n == 0);
+            // The default box is barely darker than the table rows: lighter fill and a border.
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.55f, 0.58f, 0.65f, 0.9f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.24f, 0.26f, 0.31f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.32f, 0.35f, 0.42f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.38f, 0.41f, 0.50f, 1f));
             bool changed = ImGui.Checkbox("##w", ref v);
+            ImGui.PopStyleColor(4);
+            ImGui.PopStyleVar();
             if (mixed)
             {
                 // "Partly ticked": a filled square inside the empty box, as ImGui draws MixedValue.
