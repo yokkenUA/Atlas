@@ -145,6 +145,9 @@ namespace Atlas
         internal const int GateByteOffset = 0x303;
         private const byte AccessibleBit = 0x01;      // bit 0 = unlocked / accessible (also set on completed)
         private const byte CompletedBit = 0x02;       // bit 1 = completed at least once
+        // bit 2 = the map is corrupted (live 1.0.1, 2026-12-30: set on 4 nodes the player saw corrupted
+        // in-game, clear on 3 clean neighbours; the atlas content "Corruption").
+        private const byte CorruptedBit = 0x04;
 
         // Gate check for a node whose state came from elsewhere (core AtlasMaps): true when the
         // gate byte is 0, i.e. an "accessible" state must not be trusted.
@@ -153,6 +156,15 @@ namespace Atlas
             var a = Atlas.Read<IntPtr>(IntPtr.Add(nodeAddr, 0x10));
             var b = a == IntPtr.Zero ? IntPtr.Zero : Atlas.Read<IntPtr>(IntPtr.Add(a, 0x20));
             return b != IntPtr.Zero && Atlas.Read<byte>(IntPtr.Add(b, GateByteOffset)) == 0;
+        }
+
+        public static bool ReadCorrupted(IntPtr nodeAddr)
+        {
+            if (nodeAddr == IntPtr.Zero)
+                return false;
+            var a = Atlas.Read<IntPtr>(IntPtr.Add(nodeAddr, 0x10));
+            var b = a == IntPtr.Zero ? IntPtr.Zero : Atlas.Read<IntPtr>(IntPtr.Add(a, 0x20));
+            return b != IntPtr.Zero && (Atlas.Read<byte>(IntPtr.Add(b, StatusByteOffset)) & CorruptedBit) != 0;
         }
 
         public static AtlasNode Load(IntPtr nodeAddr)

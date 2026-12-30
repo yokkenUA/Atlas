@@ -6615,6 +6615,8 @@ namespace Atlas
         // cache refresh (not per frame) so the per-frame draw path stays allocation-free. Non-content
         // markers (names wrapped in parentheses, e.g. atlas skill point) are filtered out here.
         private static readonly string[] NoContentNames = System.Array.Empty<string>();
+        private const string CorruptionContent = "Corruption";   // mapcontent.json entry (icon, desc, names)
+        private static readonly string[] CorruptionOnly = { CorruptionContent };
         private static string[] BuildContentNames(uint[] tokens, uint[] badges, string internalId, IntPtr nodeAddr)
         {
             // Claimable HIDEOUT nodes are not content-bearing maps, but the game hangs a UI badge on them
@@ -6622,7 +6624,7 @@ namespace Atlas
             // every hideout wrongly drew the Expedition icon (verified: contentTokens/rawBadge368/mapId-
             // derived all empty; only the 1001 badge). Hideouts never carry map content → skip entirely.
             if (GetMapInfo(internalId)?.HasTag("hideout") == true)
-                return NoContentNames;
+                return AtlasNode.ReadCorrupted(nodeAddr) ? CorruptionOnly : NoContentNames;   // corruption does reach hideouts
 
             var seen = new List<string>(4);
             void Add(string s)
@@ -6637,6 +6639,10 @@ namespace Atlas
                 foreach (var t in tokens) Add(ResolveContentToken(t));
             if (badges is { Length: > 0 })
                 foreach (var b in badges) Add(ResolveBadgeContent(b));
+
+            // Corrupted map: a bit of the node's status byte, not a content token or badge.
+            if (AtlasNode.ReadCorrupted(nodeAddr))
+                Add(CorruptionContent);
 
             // Raw badge byte-vector (widget+0x368): the server-cell-state content (boss, cell-keyed)
             // that survives on fog/off-screen/sea nodes, where the UI badge widgets feeding `badges`
