@@ -3374,54 +3374,6 @@
     "icon": "AnarchyNode1",
     "desc": "Contains 2 additional Rogue Exiles"
   },
-  "1000": {
-    "name": "Corruption",
-    "icon": "AtlasIconContentCorruption",
-    "desc": "This map is Corrupted."
-  },
-  "1001": {
-    "name": "Grand Expedition",
-    "icon": "AtlasIconContentExpedition",
-    "desc": "Area contains a Grand Expedition",
-    "translates": {
-      "french": {
-        "name": "Grand Expedition",
-        "desc": "Area contains a Grand Expedition"
-      },
-      "german": {
-        "name": "Große Expedition",
-        "desc": "Gebiet enthält eine Große Expedition"
-      },
-      "japanese": {
-        "name": "グランドエクスペディション",
-        "desc": "エリアにグランドエクスペディションが出現する"
-      },
-      "korean": {
-        "name": "대탐험",
-        "desc": "지역에 대탐험 등장"
-      },
-      "portuguese": {
-        "name": "Grande Expedição",
-        "desc": "Área contém uma Grande Expedição"
-      },
-      "russian": {
-        "name": "Большая экспедиция",
-        "desc": "В области можно встретить большую экспедицию"
-      },
-      "spanish": {
-        "name": "Expedición grande",
-        "desc": "El área contiene una expedición grande"
-      },
-      "thai": {
-        "name": "กองสำรวจยิ่งใหญ่",
-        "desc": "ด่านมี กองสำรวจยิ่งใหญ่ 1 แห่ง"
-      },
-      "traditional chinese": {
-        "name": "大型探險",
-        "desc": "區域含有一個大型探險"
-      }
-    }
-  },
   "pseudo:DeadlyMapBoss": {
     "name": "Deadly Map Boss",
     "icon": "AtlasIconContentMapBossSpecial",
@@ -3475,5 +3427,63 @@
         "desc": "В области можно встретить пиннакл-босса"
       }
     }
+  },
+  "pseudo:GrandExpedition": {
+    "name": "Grand Expedition",
+    "icon": "AtlasIconContentExpedition",
+    "desc": "Area contains a Grand Expedition",
+    "translates": {
+      "french": {
+        "name": "Grand Expedition",
+        "desc": "Area contains a Grand Expedition"
+      },
+      "german": {
+        "name": "Große Expedition",
+        "desc": "Gebiet enthält eine Große Expedition"
+      },
+      "japanese": {
+        "name": "グランドエクスペディション",
+        "desc": "エリアにグランドエクスペディションが出現する"
+      },
+      "korean": {
+        "name": "대탐험",
+        "desc": "지역에 대탐험 등장"
+      },
+      "portuguese": {
+        "name": "Grande Expedição",
+        "desc": "Área contém uma Grande Expedição"
+      },
+      "russian": {
+        "name": "Большая экспедиция",
+        "desc": "В области можно встретить большую экспедицию"
+      },
+      "spanish": {
+        "name": "Expedición grande",
+        "desc": "El área contiene una expedición grande"
+      },
+      "thai": {
+        "name": "กองสำรวจยิ่งใหญ่",
+        "desc": "ด่านมี กองสำรวจยิ่งใหญ่ 1 แห่ง"
+      },
+      "traditional chinese": {
+        "name": "大型探險",
+        "desc": "區域含有一個大型探險"
+      }
+    }
+  },
+  "pseudo:Corruption": {
+    "name": "Corruption",
+    "icon": "AtlasIconContentCorruption",
+    "desc": "Area has Coalesced Corruption"
+  },
+  "pseudo:CorruptedNexus": {
+    "name": "Corrupted Nexus",
+    "icon": "AtlasIconContentCorruptionNexus",
+    "desc": "Area contains a Corrupted Boss"
+  },
+  "pseudo:Cleansed": {
+    "name": "Cleansed",
+    "icon": "AtlasIconContentSanctification",
+    "desc": "Area has been Cleansed"
   }
 }

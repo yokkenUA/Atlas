@@ -145,9 +145,16 @@ namespace Atlas
         internal const int GateByteOffset = 0x303;
         private const byte AccessibleBit = 0x01;      // bit 0 = unlocked / accessible (also set on completed)
         private const byte CompletedBit = 0x02;       // bit 1 = completed at least once
-        // bit 2 = the map is corrupted (live 1.0.1, 2026-12-30: set on 4 nodes the player saw corrupted
-        // in-game, clear on 3 clean neighbours; the atlas content "Corruption").
+        // The other bits, from the client's node content-icon builder (Ghidra 1.0c hf5, 140cbfff0;
+        // live 1.0.1 hf8: bit 0x04 on 4 nodes the player saw corrupted, clear on 3 clean neighbours):
+        //   0x04 corrupted        -> "Corrupted" icon (or "Sanctified" when B+0x2FD is set), unless the
+        //                            node is completed-only (state 2) or a nexus
+        //   0x08 corruption nexus -> "CorruptionNexus" icon ("Area contains a Corrupted Boss")
+        //   0x10 powerful map boss (the ctor turns it into a badge-vector entry; read elsewhere)
         private const byte CorruptedBit = 0x04;
+        private const byte NexusBit = 0x08;
+        // B+0x2FD (node+0x35D): bit 0 of the cell's flag byte; on a corrupted node = cleansed.
+        internal const int SanctifiedOffset = 0x2FD;
 
         // Gate check for a node whose state came from elsewhere (core AtlasMaps): true when the
         // gate byte is 0, i.e. an "accessible" state must not be trusted.
@@ -158,13 +165,30 @@ namespace Atlas
             return b != IntPtr.Zero && Atlas.Read<byte>(IntPtr.Add(b, GateByteOffset)) == 0;
         }
 
-        public static bool ReadCorrupted(IntPtr nodeAddr)
+        // Corruption contents of a node, decided the way the client picks its icons:
+        // 1 = Corruption, 2 = Cleansed, 4 = Corrupted Nexus (bit set).
+        public static int ReadCorruption(IntPtr nodeAddr)
         {
             if (nodeAddr == IntPtr.Zero)
-                return false;
+                return 0;
             var a = Atlas.Read<IntPtr>(IntPtr.Add(nodeAddr, 0x10));
             var b = a == IntPtr.Zero ? IntPtr.Zero : Atlas.Read<IntPtr>(IntPtr.Add(a, 0x20));
-            return b != IntPtr.Zero && (Atlas.Read<byte>(IntPtr.Add(b, StatusByteOffset)) & CorruptedBit) != 0;
+            if (b == IntPtr.Zero)
+                return 0;
+            byte s = Atlas.Read<byte>(IntPtr.Add(b, StatusByteOffset));
+            if ((s & (CorruptedBit | NexusBit)) == 0)
+                return 0;
+            int r = (s & NexusBit) != 0 ? 4 : 0;
+            int state = (s & CompletedBit) + (s & AccessibleBit);
+            if (state != 2 && (s & CorruptedBit) != 0)
+            {
+                if (Atlas.Read<byte>(IntPtr.Add(b, SanctifiedOffset)) != 0)
+                    r |= 2;
+                else if ((s & NexusBit) == 0)
+                    r |= 1;
+            }
+
+            return r;
         }
 
         public static AtlasNode Load(IntPtr nodeAddr)

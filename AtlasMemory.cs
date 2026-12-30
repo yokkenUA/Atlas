@@ -412,8 +412,8 @@ namespace Atlas
                     var merged = MergeContents(m.Contents, names);
                     // Corruption is a bit of the node's status byte, which the client never culls:
                     // on a loaded node the live value is the truth (a corruption can also be cleansed).
-                    if (Array.IndexOf(names, CorruptionContent) < 0 && Array.IndexOf(merged, CorruptionContent) >= 0)
-                        merged = Array.FindAll(merged, c => c != CorruptionContent);
+                    if (Array.Exists(merged, c => IsCorruptionContent(c) && Array.IndexOf(names, c) < 0))
+                        merged = Array.FindAll(merged, c => !IsCorruptionContent(c) || Array.IndexOf(names, c) >= 0);
                     if (!ReferenceEquals(merged, m.Contents))
                     {
                         m.Contents = merged;

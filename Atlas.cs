@@ -196,7 +196,7 @@ namespace Atlas
         // Languages available in maps.json "translates" (union across entries), for the settings dropdown.
         private static readonly List<string> AvailableLanguages = new();
         // Class-2 (badge) content id → display name, loaded from json/mapcontent.json (generated from
-        // EndgameMapContent.tsv: id = row+100, plus special 1000=Corruption). Keyed by the low 16 bits
+        // EndgameMapContent.tsv: id = row+100; the client's special ids 1000-1003 are not in it). Keyed by the low 16 bits
         // of badge+0x188. See docs/re-findings.md §2.10.3.
         private static readonly Dictionary<uint, string> BadgeContentNames = new();
         // Content display-name → icon basename (the AtlasIcon/PassiveArt asset, sans extension), from
@@ -6615,16 +6615,43 @@ namespace Atlas
         // cache refresh (not per frame) so the per-frame draw path stays allocation-free. Non-content
         // markers (names wrapped in parentheses, e.g. atlas skill point) are filtered out here.
         private static readonly string[] NoContentNames = System.Array.Empty<string>();
-        private const string CorruptionContent = "Corruption";   // mapcontent.json entry (icon, desc, names)
-        private static readonly string[] CorruptionOnly = { CorruptionContent };
+        // mapcontent.json "pseudo:" entries (icon, desc); decided by status bits, not badge ids.
+        private const string CorruptionContent = "Corruption";
+        private const string CleansedContent = "Cleansed";
+        private const string CorruptedNexusContent = "Corrupted Nexus";
+        private static readonly string[][] CorruptionNameSets = BuildCorruptionNameSets();
+
+        private static string[][] BuildCorruptionNameSets()
+        {
+            var sets = new string[8][];
+            for (int i = 0; i < 8; i++)
+            {
+                var l = new List<string>(2);
+                if ((i & 4) != 0) l.Add(CorruptedNexusContent);
+                if ((i & 1) != 0) l.Add(CorruptionContent);
+                if ((i & 2) != 0) l.Add(CleansedContent);
+                sets[i] = l.ToArray();
+            }
+
+            return sets;
+        }
+
+        private static string[] CorruptionNames(int bits) => CorruptionNameSets[bits & 7];
+
+        // Corruption contents come from a status bit the client never culls on a loaded node.
+        private static bool IsCorruptionContent(string c) =>
+            c == CorruptionContent || c == CleansedContent || c == CorruptedNexusContent;
         private static string[] BuildContentNames(uint[] tokens, uint[] badges, string internalId, IntPtr nodeAddr)
         {
-            // Claimable HIDEOUT nodes are not content-bearing maps, but the game hangs a UI badge on them
-            // (node[0][0], content id low16 == 1001) that mapcontent.json maps to "Grand Expedition" — so
-            // every hideout wrongly drew the Expedition icon (verified: contentTokens/rawBadge368/mapId-
-            // derived all empty; only the 1001 badge). Hideouts never carry map content → skip entirely.
+            // Claimable HIDEOUT nodes are not content-bearing maps. Their only UI badge is the client's
+            // special id 1001 = Corrupted/Cleansed (Ghidra 140cbfff0; it used to be misread as "Grand
+            // Expedition"), so only the corruption status bits are taken from them.
             if (GetMapInfo(internalId)?.HasTag("hideout") == true)
-                return AtlasNode.ReadCorrupted(nodeAddr) ? CorruptionOnly : NoContentNames;   // corruption does reach hideouts
+            {
+                // ...but corruption does reach them (the client draws its icons on hideouts too).
+                int hc = AtlasNode.ReadCorruption(nodeAddr);
+                return hc == 0 ? NoContentNames : CorruptionNames(hc);
+            }
 
             var seen = new List<string>(4);
             void Add(string s)
@@ -6640,9 +6667,11 @@ namespace Atlas
             if (badges is { Length: > 0 })
                 foreach (var b in badges) Add(ResolveBadgeContent(b));
 
-            // Corrupted map: a bit of the node's status byte, not a content token or badge.
-            if (AtlasNode.ReadCorrupted(nodeAddr))
-                Add(CorruptionContent);
+            // Corruption / Cleansed / Corrupted Nexus: bits of the node's status byte, not content tokens
+            // (their UI badge ids 1000/1001 are shared, so the bits decide; see AtlasNode.ReadCorruption).
+            int corruption = AtlasNode.ReadCorruption(nodeAddr);
+            if (corruption != 0)
+                foreach (var c in CorruptionNames(corruption)) Add(c);
 
             // Raw badge byte-vector (widget+0x368): the server-cell-state content (boss, cell-keyed)
             // that survives on fog/off-screen/sea nodes, where the UI badge widgets feeding `badges`

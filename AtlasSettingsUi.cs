@@ -28,7 +28,7 @@
         private static readonly string[] LeagueContent =
         {
             "Abyss", "Abyssal Depths", "Abyssal Fissure", "Overrun by the Abyssal", "Breach", "Breach Hive",
-            "Corruption", "Delirium", "Simulacrum", "Grand Mirror", "Expedition", "Grand Expedition",
+            "Corruption", "Corrupted Nexus", "Cleansed", "Delirium", "Simulacrum", "Grand Mirror", "Expedition", "Grand Expedition",
             "Ritual", "Irradiated", "Vaal Beacons",
         };
 
