@@ -6734,6 +6734,8 @@ namespace Atlas
                 add("Powerful Map Boss");
             else if (internalId.StartsWith("ExpeditionLogBook", StringComparison.OrdinalIgnoreCase))
                 add("Grand Expedition");
+            else if (internalId.Equals("Delirium_Act1Town_Quest", StringComparison.OrdinalIgnoreCase))
+                add("Simulacrum");   // the Simulacrum map itself (live 3572): its node has no Simulacrum badge
             else if (CoWAreaIds.TryGetValue(internalId, out var cowArea))
                 add(cowArea);   // Conquerors of Wraeclast area node: its own name is the content (Factions)
         }
