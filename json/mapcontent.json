@@ -3474,16 +3474,130 @@
   "pseudo:Corruption": {
     "name": "Corruption",
     "icon": "AtlasIconContentCorruption",
-    "desc": "Area has Coalesced Corruption"
+    "desc": "Area has Coalesced Corruption",
+    "translates": {
+      "french": {
+        "name": "Corruption",
+        "desc": "La zone a Corruption amalgamée"
+      },
+      "german": {
+        "name": "Verderbtheit",
+        "desc": "Gebiet hat Vereinigte Verderbtheit"
+      },
+      "japanese": {
+        "name": "コラプト",
+        "desc": "エリアは穢れと融合している"
+      },
+      "korean": {
+        "name": "타락",
+        "desc": "지역에 응결된 타락 등장"
+      },
+      "portuguese": {
+        "name": "Corrupção",
+        "desc": "A área tem Corrupção Aglutinada"
+      },
+      "russian": {
+        "name": "Порча",
+        "desc": "Сгустившаяся порча"
+      },
+      "spanish": {
+        "name": "Corrupción",
+        "desc": "Esta área tiene fusión de corrupción"
+      },
+      "thai": {
+        "name": "มลทิน",
+        "desc": "ด่านมี พลังมลทินรวมตัว"
+      },
+      "traditional chinese": {
+        "name": "已汙染",
+        "desc": "區域中具有腐化融合體"
+      }
+    }
   },
   "pseudo:CorruptedNexus": {
     "name": "Corrupted Nexus",
     "icon": "AtlasIconContentCorruptionNexus",
-    "desc": "Area contains a Corrupted Boss"
+    "desc": "Area contains a Corrupted Boss",
+    "translates": {
+      "french": {
+        "name": "Nexus corrompu",
+        "desc": "La zone contient un Boss corrompu"
+      },
+      "german": {
+        "name": "Verderbter Nexus",
+        "desc": "Gebiet enthält einen verderbten Boss"
+      },
+      "japanese": {
+        "name": "コラプトネクサス",
+        "desc": "エリアにコラプト状態のボスが出現する"
+      },
+      "korean": {
+        "name": "타락한 연결부",
+        "desc": "지역에 타락한 보스 1명 등장"
+      },
+      "portuguese": {
+        "name": "Nexus Corrompido",
+        "desc": "A área contém um chefe corrompido"
+      },
+      "russian": {
+        "name": "Средоточие Порчи",
+        "desc": "В области можно встретить осквернённого босса"
+      },
+      "spanish": {
+        "name": "Nexo corrupto",
+        "desc": "El área contiene un jefe corrupto"
+      },
+      "thai": {
+        "name": "ศูนย์กลางมลทิน",
+        "desc": "ด่านมี บอสที่มีมลทิน"
+      },
+      "traditional chinese": {
+        "name": "腐化聖域",
+        "desc": "區域含有一個腐化頭目"
+      }
+    }
   },
   "pseudo:Cleansed": {
     "name": "Cleansed",
     "icon": "AtlasIconContentSanctification",
-    "desc": "Area has been Cleansed"
+    "desc": "Area has been Cleansed",
+    "translates": {
+      "french": {
+        "name": "Purifiée",
+        "desc": "La zone a été Purifiée"
+      },
+      "german": {
+        "name": "Gereinigt",
+        "desc": "Das Gebiet wurde gereinigt"
+      },
+      "japanese": {
+        "name": "浄化済み",
+        "desc": "エリアは浄化された"
+      },
+      "korean": {
+        "name": "정화됨",
+        "desc": "지역이 정화되었습니다."
+      },
+      "portuguese": {
+        "name": "Purificado",
+        "desc": "A área foi purificada"
+      },
+      "russian": {
+        "name": "Очищено",
+        "desc": "Область была очищена"
+      },
+      "spanish": {
+        "name": "Purificado",
+        "desc": "El área se ha purificado"
+      },
+      "thai": {
+        "name": "ถูกชำระล้าง",
+        "desc": "ด่าน ถูกชำระล้างแล้ว"
+      },
+      "traditional chinese": {
+        "name": "已淨化",
+        "desc": "區域已淨化"
+      }
+    }
   }
 }
