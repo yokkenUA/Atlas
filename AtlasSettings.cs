@@ -301,6 +301,15 @@ namespace Atlas
         public List<ContentGroupSettings> ContentGroups = [];
         public string ContentGroupNameInput = string.Empty;
 
+        // How many of the later default map styles were already seeded into an existing
+        // mapgroups.json (see Atlas.SeedNewMapStyles); 1 = Towers.
+        public int MapStyleSeed;
+
+        // Tower maps: purple background, white text (#B500FFD9 / #FFFFFFFF).
+        internal static MapGroupSettings TowersMapGroup() =>
+            new("Towers", new(0.70980394f, 0f, 1f, 0.8509804f), new(1f, 1f, 1f, 1f))
+                { Maps = { "Lost Towers", "Precursor Tower", "Bluff", "Alpine Ridge", "Mesa", "Sinking Spire" } };
+
         // Default map styles, applied on a fresh install (no config/mapgroups.json). Once that file
         // exists the plugin loads it instead, so user edits/removals persist.
         private static List<MapGroupSettings> BuildDefaultMapGroups() => new()
@@ -320,6 +329,7 @@ namespace Atlas
                 { Maps = { "The Matriarch Halls", "The Patriarch Halls" } },
             new MapGroupSettings("Anomaly maps", new(0.056364175f, 0.21115535f, 0.07979868f, 0.85f), new(1f, 1f, 1f, 1f))
                 { Maps = { "The Jade Isles", "Sealed Vault", "Sacred Reservoir", "Derelict Mansion" } },
+            TowersMapGroup(),
         };
     }
 

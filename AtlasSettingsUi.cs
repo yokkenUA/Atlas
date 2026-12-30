@@ -718,6 +718,11 @@
                     DrawLockedGroups(CitadelGroupKey);
                     ImGui.EndTabItem();
                 }
+                if (ImGui.BeginTabItem(this.Loc.Title("atlas.tab.towers", "Towers", "atlas_tab_towers")))
+                {
+                    DrawLockedGroups(TowerGroupKey);
+                    ImGui.EndTabItem();
+                }
                 if (ImGui.BeginTabItem(this.Loc.Title("atlas.tab.unique", "Unique maps", "atlas_tab_unique")))
                 {
                     DrawLockedGroups(UniqueGroupKey);

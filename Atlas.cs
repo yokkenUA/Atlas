@@ -371,6 +371,8 @@ namespace Atlas
                 var groups = JsonConvert.DeserializeObject<List<MapGroupSettings>>(File.ReadAllText(MapGroupsPathname));
                 if (groups != null)
                     Settings.MapGroups = groups;
+                if (SeedNewMapStyles())
+                    SaveMapGroups();
                 return;
             }
 
@@ -389,7 +391,33 @@ namespace Atlas
                 catch (JsonException) { /* malformed legacy settings — keep constructor defaults */ }
             }
 
+            SeedNewMapStyles();
             SaveMapGroups();   // materialize the new file so subsequent loads use it directly
+        }
+
+        // Default styles added after a release, each seeded ONCE into an existing mapgroups.json
+        // (Settings.MapStyleSeed remembers how far): appended last, without maps the player already
+        // styled, so a player's own style always wins; a deleted seeded group is not re-added.
+        private const int MapStyleSeedLatest = 1;
+
+        private bool SeedNewMapStyles()
+        {
+            if (Settings.MapStyleSeed >= MapStyleSeedLatest)
+                return false;
+            if (Settings.MapStyleSeed < 1)
+                SeedMapStyle(AtlasSettings.TowersMapGroup());
+            Settings.MapStyleSeed = MapStyleSeedLatest;
+            return true;
+        }
+
+        private void SeedMapStyle(MapGroupSettings preset)
+        {
+            if (Settings.MapGroups.Exists(g => string.Equals(g.Name, preset.Name, StringComparison.OrdinalIgnoreCase)))
+                return;
+            preset.Maps.RemoveAll(m => Settings.MapGroups.Exists(g => g.Maps.Exists(
+                x => NormalizeName(x).Equals(NormalizeName(m), StringComparison.OrdinalIgnoreCase))));
+            if (preset.Maps.Count > 0)
+                Settings.MapGroups.Add(preset);
         }
 
         private void SaveMapGroups()
@@ -3359,6 +3387,18 @@ namespace Atlas
             ("id:MapMothersoul_Female",         TargetGold, true, 25),   // The Matriarch Halls
         };
 
+        // Tower maps (maps.json tag "tower"). Precursor Tower has six id-variants → matched by name.
+        private static readonly Vector4 TargetPurple = new(0.70980394f, 0f, 1f, 1f);   // #B500FF
+        private static readonly (string Match, Vector4 Color, bool On, int Hops)[] TowerTargets =
+        {
+            ("id:MapLostTowers",                TargetPurple, true, 25),
+            ("name:Precursor Tower",            TargetPurple, true, 25),
+            ("id:MapBluff",                     TargetPurple, true, 25),
+            ("id:MapAlpineRidge",               TargetPurple, true, 25),
+            ("id:MapMesa",                      TargetPurple, true, 25),
+            ("id:MapSwampTower",                TargetPurple, true, 25),  // Sinking Spire
+        };
+
         private static readonly (string Match, Vector4 Color, bool On, int Hops)[] UniqueTargets =
         {
             ("id:MapUniqueUntaintedParadise",   TargetOrange, false, 25),
@@ -3407,6 +3447,7 @@ namespace Atlas
         };
 
         private const string CitadelGroupKey = "citadels";
+        private const string TowerGroupKey = "towers";
         private const string RitualGroupKey = "ritualmaps";
         private const string UniqueGroupKey = "uniquemaps";
         private const string LineageGroupKey = "lineage";
@@ -3435,6 +3476,7 @@ namespace Atlas
                 seedDrawPaths: false, legacy: null);
             EnsureLockedGroup(ExpeditionMapsGroupKey, "Expedition maps", 1.5f, ExpeditionMapTargets, seedDrawPaths: false, legacy);
             EnsureLockedGroup(CitadelGroupKey, "Citadels & Halls", 1.5f, CitadelTargets, seedDrawPaths: false, legacy);
+            EnsureLockedGroup(TowerGroupKey, "Towers", 1.5f, TowerTargets, seedDrawPaths: false, legacy: null);
             EnsureLockedGroup(UniqueGroupKey, "Unique maps", 1.5f, UniqueTargets, seedDrawPaths: false, legacy);
             EnsureLockedGroup(LineageGroupKey, "Lineage gems", 1.5f, LineageTargets, seedDrawPaths: false, legacy);
             // New group (never part of Map Targets): master OFF so an update draws no new routes unasked.
@@ -3449,10 +3491,11 @@ namespace Atlas
                 ExpeditionModsGroupKey => 0,
                 ExpeditionMapsGroupKey => 1,
                 CitadelGroupKey => 2,
-                UniqueGroupKey => 3,
-                LineageGroupKey => 4,
-                RitualGroupKey => 5,
-                _ => 6,
+                TowerGroupKey => 3,
+                UniqueGroupKey => 4,
+                LineageGroupKey => 5,
+                RitualGroupKey => 6,
+                _ => 7,
             };
             var ordered = new List<ContentGroupSettings>(Settings.ContentGroups);
             ordered.Sort((a, b) => Rank(a).CompareTo(Rank(b)));
