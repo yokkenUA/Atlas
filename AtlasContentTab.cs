@@ -7,6 +7,7 @@ namespace Atlas
     using System.Globalization;
     using System.Linq;
     using System.Numerics;
+    using System.Text.RegularExpressions;
 
     // "Content" tab under the Hideouts tab on the atlas side panel: the maps matching the current
     // Maps content selection / search (loaded and remembered), with biome, content icons and the
@@ -26,6 +27,12 @@ namespace Atlas
         private readonly SortedDictionary<string, (int Count, Vector4 Color)> ctTargetCounts = new(StringComparer.Ordinal);
         private readonly List<int> ctView = new();
         private readonly SortedDictionary<string, int> ctContentCounts = new(StringComparer.Ordinal);
+        // Map column filter (text box in its header): a case-insensitive regex on the map name, so
+        // "bluff|mesa" lists both; text that is not a valid regex matches as plain text.
+        private string ctNameFilter = string.Empty;
+        private string ctNameFilterText;
+        private Regex ctNameRegex;
+        private bool ctNameRegexBad;
 
         // The tab lists every map the overlay routes to: Maps content / search hits plus the targets
         // of the other tabs (content groups, unique / lineage / arbiter maps, ticked recruits).
@@ -229,10 +236,13 @@ namespace Atlas
                 ctContentFilter = null;
             if (ctTargetFilter != null && !ctTargetCounts.ContainsKey(ctTargetFilter))
                 ctTargetFilter = null;
+            this.UpdateNameFilter();
             ctView.Clear();
             for (int i = 0; i < ctRows.Count; i++)
             {
                 var r = ctRows[i];
+                if (!this.NameFilterMatches(r.Name))
+                    continue;
                 if (ctContentFilter != null && (r.Contents == null || Array.IndexOf(r.Contents, ctContentFilter) < 0))
                     continue;
                 if (ctTargetFilter != null && (r.Why ?? "?") != ctTargetFilter)
@@ -255,7 +265,9 @@ namespace Atlas
             {
                 if (!ImGui.TableSetColumnIndex(col))
                     continue;
-                if (col == 2)
+                if (col == 0)
+                    this.DrawNameFilterHeader();
+                else if (col == 2)
                     this.DrawContentFilterHeader(iconH);
                 else if (col == 3)
                     this.DrawTargetFilterHeader();
@@ -275,6 +287,64 @@ namespace Atlas
             }
 
             ImGui.EndTable();
+        }
+
+        private void UpdateNameFilter()
+        {
+            if (ctNameFilter == ctNameFilterText)
+                return;
+            ctNameFilterText = ctNameFilter;
+            ctNameRegex = null;
+            ctNameRegexBad = false;
+            string text = ctNameFilter.Trim();
+            if (text.Length == 0)
+                return;
+            try
+            {
+                ctNameRegex = new Regex(text, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(20));
+            }
+            catch (ArgumentException)
+            {
+                ctNameRegexBad = true;   // half-typed pattern like "(blu": match it as plain text meanwhile
+            }
+        }
+
+        private bool NameFilterMatches(string name)
+        {
+            string text = ctNameFilterText?.Trim();
+            if (string.IsNullOrEmpty(text))
+                return true;
+            name ??= string.Empty;
+            if (ctNameRegex == null)
+                return name.Contains(text, StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                return ctNameRegex.IsMatch(name);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return false;
+            }
+        }
+
+        // Map column header: its name and a text box filling the rest of the cell.
+        private void DrawNameFilterHeader()
+        {
+            ImGui.TextUnformatted(ImGui.TableGetColumnName(0));
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(-1f);
+            bool on = ctNameFilter.Length > 0;
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, on ? new Vector4(0.10f, 0.25f, 0.35f, 1f) : new Vector4(0.20f, 0.17f, 0.10f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.Border, ctNameRegexBad ? new Vector4(0.9f, 0.35f, 0.3f, 1f) : new Vector4(0.62f, 0.50f, 0.28f, 1f));
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(4f, 1f));
+            ImGui.InputTextWithHint("##ctname", this.L("atlas.content_name_filter_hint", "filter"), ref ctNameFilter, 256);
+            ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor(2);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(this.L("atlas.content_name_filter_tip",
+                    "Show only maps whose name matches. Case does not matter; | separates alternatives (bluff|mesa); "
+                    + "regular expressions work (^the, tower$)."));
         }
 
         // Content column header: a combo listing the contents in the table (icon, name, maps).

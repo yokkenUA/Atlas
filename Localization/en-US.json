@@ -357,6 +357,8 @@
   "atlas.content_title": "Maps with content",
   "atlas.content_tab_hint": "Maps with the content picked in Maps content: {0} ({1} loaded by the game now). Click to open the list.",
   "atlas.content_hint": "Click a map to move the atlas to it.",
+  "atlas.content_name_filter_hint": "filter",
+  "atlas.content_name_filter_tip": "Show only maps whose name matches. Case does not matter; | separates alternatives (bluff|mesa); regular expressions work (^the, tower$).",
   "atlas.content_col_map": "Map",
   "atlas.content_col_biome": "Biome",
   "atlas.content_col_content": "Content",

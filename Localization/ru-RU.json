@@ -384,6 +384,8 @@
   "atlas.content_title": "Карты с контентом",
   "atlas.content_tab_hint": "Карты с контентом, выбранным в Maps content: {0} (сейчас загружено игрой: {1}). Нажмите, чтобы открыть список.",
   "atlas.content_hint": "Нажмите на карту, чтобы переместить к ней атлас.",
+  "atlas.content_name_filter_hint": "фильтр",
+  "atlas.content_name_filter_tip": "Показывать только карты, чьё название подходит. Регистр не важен; | разделяет варианты (bluff|mesa); работают регулярные выражения (^the, tower$).",
   "atlas.content_col_map": "Карта",
   "atlas.content_col_biome": "Биом",
   "atlas.content_col_content": "Контент",
