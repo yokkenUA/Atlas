@@ -2339,6 +2339,11 @@ namespace Atlas
                 var tl = GetFinalTopLeft(in ub);
                 popupRects.Add(new RectangleF(tl.X, tl.Y, ub.UnscaledSize.X * sc.X, ub.UnscaledSize.Y * sc.Y));
             }
+
+            // The left side panel (atlas trees such as Doryani's Science) and its tab column: labels
+            // stay off it too, open or closed.
+            if (this.TryGetSidePanel(out var side, out var sideTabs, out _))
+                popupRects.Add(RectangleF.Union(side, sideTabs));
             return mapWindow;
         }
 
