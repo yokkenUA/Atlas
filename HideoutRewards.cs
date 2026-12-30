@@ -729,9 +729,10 @@ namespace Atlas
         {
             if (!Settings.ShowHideoutRewardsWindow)
                 return;
+            // No side panel (not found, or hidden by the game in its map pick modes): nothing to show.
             if (!this.TryGetSidePanel(out var panel, out var tabs, out float tabW))
             {
-                this.DrawHideoutFloatingWindow();
+                this.HideoutListShown(false);
                 return;
             }
 
@@ -836,24 +837,6 @@ namespace Atlas
                     }
                 }
             }
-            ImGui.End();
-        }
-
-        // Fallback when the atlas side panel isn't found: the old free-floating window.
-        private void DrawHideoutFloatingWindow()
-        {
-            ImGui.SetNextWindowSize(new Vector2(420, 360), ImGuiCond.FirstUseEver);
-            bool open = true;
-            if (!ImGui.Begin(this.Loc.Title("atlas.hideout_title", "Hideout rewards", "AtlasHideoutRewards"), ref open))
-            {
-                ImGui.End();
-                return;
-            }
-
-            if (!open)
-                Settings.ShowHideoutRewardsWindow = false;
-            this.HideoutListShown(true);
-            this.DrawHideoutBody();
             ImGui.End();
         }
 
